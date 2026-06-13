@@ -1,0 +1,1 @@
+../../agents/bsc-planner.md

@@ -1,0 +1,1 @@
+../../../skills/bsc-header-check/SKILL.md

@@ -83,6 +83,8 @@ if [ "$LITE" = "true" ]; then
     AGENTS_DIR=""   # no agents in lite mode
 fi
 
+# Remember if TARGET was originally "." (current dir) for relative symlinks
+ORIG_TARGET="$TARGET"
 TARGET="$(cd "$TARGET" && pwd)"
 
 # --- Help ---
@@ -183,6 +185,19 @@ Before returning BSC code, verify: `_Owned` and `_Borrow` go AFTER `*`.
 
 Pattern: `T *_Owned`, `T *_Borrow`. Never `_Owned T*`, never `_Borrow T*`.
 FOOTER_EOF
+}
+
+# --- Helper: compute relative path from source to target ---
+relative_path() {
+    local source="$1"
+    local target="$2"
+    # Use python for reliable relative path calculation
+    python3 -c "
+import os, sys
+source = os.path.abspath(sys.argv[1])
+target = os.path.abspath(sys.argv[2])
+print(os.path.relpath(source, os.path.dirname(target)))
+" "$source" "$target" 2>/dev/null || echo "$source"
 }
 
 # --- Helper: extract description from SKILL.md ---
@@ -390,6 +405,11 @@ install_claude() {
     local skills_dst="$TARGET/.claude/skills"
     mkdir -p "$skills_dst"
     local count=0
+    # Use symlinks when installing to current directory (maintains easy updates)
+    local use_links=false
+    if [ "$ORIG_TARGET" = "." ]; then
+        use_links=true
+    fi
 
     for skill_dir in "$SKILLS_DIR"/*/; do
         name="$(basename "$skill_dir")"
@@ -397,7 +417,11 @@ install_claude() {
         [ -f "$src" ] || continue
 
         mkdir -p "$skills_dst/$name"
-        cp "$src" "$skills_dst/$name/SKILL.md"
+        if [ "$use_links" = "true" ]; then
+            ln -sf "$(relative_path "$src" "$skills_dst/$name/SKILL.md")" "$skills_dst/$name/SKILL.md"
+        else
+            cp "$src" "$skills_dst/$name/SKILL.md"
+        fi
         count=$((count + 1))
     done
 
@@ -409,7 +433,11 @@ install_claude() {
         mkdir -p "$agents_dst"
         for agent_file in "$AGENTS_DIR"/*.md; do
             [ -f "$agent_file" ] || continue
-            cp "$agent_file" "$agents_dst/"
+            if [ "$use_links" = "true" ]; then
+                ln -sf "$(relative_path "$agent_file" "$agents_dst/$(basename "$agent_file")")" "$agents_dst/"
+            else
+                cp "$agent_file" "$agents_dst/"
+            fi
             agent_count=$((agent_count + 1))
         done
     fi
@@ -622,6 +650,11 @@ install_opencode() {
     local skills_dst="$TARGET/.opencode/skills"
     mkdir -p "$skills_dst"
     local count=0
+    # Use symlinks when installing to current directory (maintains easy updates)
+    local use_links=false
+    if [ "$ORIG_TARGET" = "." ]; then
+        use_links=true
+    fi
 
     for skill_dir in "$SKILLS_DIR"/*/; do
         name="$(basename "$skill_dir")"
@@ -629,19 +662,49 @@ install_opencode() {
         [ -f "$src" ] || continue
 
         mkdir -p "$skills_dst/$name"
-        cp "$src" "$skills_dst/$name/SKILL.md"
+        if [ "$use_links" = "true" ]; then
+            ln -sf "$(relative_path "$src" "$skills_dst/$name/SKILL.md")" "$skills_dst/$name/SKILL.md"
+        else
+            cp "$src" "$skills_dst/$name/SKILL.md"
+        fi
         count=$((count + 1))
     done
 
-    # Install AGENTS.md with always-loaded BSC rules (same content as CLAUDE.md)
-    if [ "$LITE" = "true" ]; then
-        write_always_loaded_rules_lite "$TARGET/AGENTS.md"
-    else
-        write_always_loaded_rules "$TARGET/AGENTS.md"
+    # Agents (read-only planning helpers; subagents don't inherit skills, so
+    # their BSC knowledge is embedded in the agent file itself).
+    local agents_dst="$TARGET/.opencode/agents"
+    local agent_count=0
+    if [ -d "$AGENTS_DIR" ]; then
+        mkdir -p "$agents_dst"
+        for agent_file in "$AGENTS_DIR"/*.md; do
+            [ -f "$agent_file" ] || continue
+            if [ "$use_links" = "true" ]; then
+                ln -sf "$(relative_path "$agent_file" "$agents_dst/$(basename "$agent_file")")" "$agents_dst/"
+            else
+                cp "$agent_file" "$agents_dst/"
+            fi
+            agent_count=$((agent_count + 1))
+        done
+    fi
+
+    # Install AGENTS.md from repo
+    local agents_md_src="$SCRIPT_DIR/AGENTS.md"
+    if [ -f "$agents_md_src" ]; then
+        local agents_md_dst="$TARGET/AGENTS.md"
+        if [ "$use_links" = "true" ]; then
+            ln -sf "$(relative_path "$agents_md_src" "$agents_md_dst")" "$agents_md_dst"
+        else
+            cp "$agents_md_src" "$agents_md_dst"
+        fi
     fi
 
     echo "  OpenCode: installed $count skills to .opencode/skills/"
-    echo "  OpenCode: added BSC rules to AGENTS.md"
+    if [ "$agent_count" -gt 0 ]; then
+        echo "  OpenCode: installed $agent_count agents to .opencode/agents/"
+    fi
+    if [ -f "$agents_md_src" ]; then
+        echo "  OpenCode: installed AGENTS.md"
+    fi
 }
 
 # --- Install: Copilot ---
@@ -694,14 +757,26 @@ if [ "$ACTION" = "uninstall" ]; then
         done
         echo "  Removed OpenCode skills"
     fi
+    if [ -d "$TARGET/.opencode/agents" ] && [ -d "$AGENTS_DIR" ]; then
+        for agent_file in "$AGENTS_DIR"/*.md; do
+            [ -f "$agent_file" ] || continue
+            rm -f "$TARGET/.opencode/agents/$(basename "$agent_file")"
+        done
+        echo "  Removed OpenCode agents"
+    fi
 
     # Single-file tools — only remove if it's ours
-    for f in .cursorrules .windsurfrules .github/copilot-instructions.md AGENTS.md; do
+    for f in .cursorrules .windsurfrules .github/copilot-instructions.md; do
         if [ -f "$TARGET/$f" ] && head -1 "$TARGET/$f" | grep -q "BiSheng C"; then
             rm -f "$TARGET/$f"
             echo "  Removed $f"
         fi
     done
+    # AGENTS.md — remove if it's a symlink (installed by us)
+    if [ -L "$TARGET/AGENTS.md" ]; then
+        rm -f "$TARGET/AGENTS.md"
+        echo "  Removed AGENTS.md"
+    fi
 
     # Claude Code global plugin (legacy manual install — pre-marketplace flow)
     plugin_root="${BSC_PLUGIN_ROOT:-$HOME/.claude/plugins/bisheng-c-skills}"

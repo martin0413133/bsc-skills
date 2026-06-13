@@ -1,0 +1,1 @@
+../../../skills/bsc-safe-zone/SKILL.md

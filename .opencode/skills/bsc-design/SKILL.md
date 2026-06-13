@@ -1,0 +1,1 @@
+../../../skills/bsc-design/SKILL.md

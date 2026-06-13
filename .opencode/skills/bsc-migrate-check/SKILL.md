@@ -1,0 +1,1 @@
+../../../skills/bsc-migrate-check/SKILL.md
