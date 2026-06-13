@@ -1,6 +1,6 @@
 ---
 name: bsc-safe-zone
-description: "BiSheng C safe zones. When you need to understand _Safe functions, _Safe blocks, _Unsafe escape blocks, safe zone restrictions (initialization, pointers, type casts, enum/float conversions, ++/-- semantics), trait/generic safety, member function safety, or mixed safe/unsafe patterns, use this Skill."
+description: "BiSheng C safe zones. When you need to understand _Safe functions, _Safe blocks, _Unsafe escape blocks, safe zone restrictions (initialization, pointers, type casts, enum/float conversions, ++/-- semantics), or mixed safe/unsafe patterns, use this Skill."
 ---
 
 # BiSheng C Safe Zones Skill
@@ -94,7 +94,7 @@ In `_Safe` zones:
 | `T *_Owned _ArrayElem` → raw `T *` | Forbidden — use `__move_array_to_raw` | Forbidden — use `__move_array_to_raw` |
 | `fn(A *_Borrow)` → `fn(B *_Borrow)` (fn-ptr cast) | Forbidden in heterogeneous `_Safe`/`_Unsafe` declarations — use trampoline pattern | Forbidden in heterogeneous declarations — use trampoline pattern |
 
-**The void-borrow two-step cast** is the canonical pattern for casting between unrelated struct pointer types inside a `_Safe` function (e.g. vtable trampolines — see `c-to-bsc` §5 "C OO patterns"):
+**The void-borrow two-step cast** is the canonical pattern for casting between unrelated struct pointer types inside a `_Safe` function (e.g. vtable trampolines):
 
 ```c
 /* Goal: cast public_t *_Borrow → private_t *_Borrow */
@@ -290,7 +290,5 @@ _Safe int main(void) {
 
 > For initialization analysis (field-level tracking), see `bsc-initialization` Skill
 > For borrowing (required in safe zones), see `bsc-borrowing` Skill
-> For ownership in safe contexts, see `bsc-ownership` Skill
 > For nullability checking, see `bsc-nullability` Skill
-> For safe zone errors (BSC-E03xx), see `bsc-errors` Skill
 > For common safe zone mistakes, see `bsc-common-mistakes` Skill

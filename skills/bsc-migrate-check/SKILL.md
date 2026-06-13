@@ -264,7 +264,7 @@ python scripts/diff-check.py bep/ migrated/
 | 告警关键词 | 对应 Skill | 说明 |
 |-----------|-----------|------|
 | `borrow`, `_Borrow`, `mut borrow` | `bsc-borrowing` | 借用规则问题 |
-| `ownership`, `_Owned`, `moved` | `bsc-ownership` | 所有权问题 |
+| `ownership`, `_Owned`, `moved` | `bsc-migrate-check` | 所有权问题 |
 | `safe zone`, `&_Const`, `&_Mut` | `bsc-safe-zone` | 安全区规则 |
 | `nullable`, `_Nullable` | `bsc-nullability` | 空指针规则 |
 | `init`, `uninitialized` | `bsc-initialization` | 初始化问题 |

@@ -1,6 +1,6 @@
 ---
 name: bsc-common-mistakes
-description: "BiSheng C common mistakes and fixes. When you encounter BSC compilation errors, need to debug code, or want to avoid common pitfalls with ownership, borrowing, safe zones, traits, or generics, use this Skill."
+description: "BiSheng C common mistakes and fixes. When you encounter BSC compilation errors, need to debug code, or want to avoid common pitfalls with ownership, borrowing, or safe zones, use this Skill."
 ---
 
 # BiSheng C Common Mistakes Skill
@@ -108,7 +108,7 @@ int *_Owned p = safe_malloc(42);
 For a heap **array** that you want to subscript, use `T *_Owned _ArrayElem`
 (allocate with `safe_malloc_array`, free with `safe_free_array`). It supports
 `p[i]` but still forbids arithmetic — `_Owned _ArrayElem` is **not** a free
-upgrade to a C-style array pointer. See `bsc-ownership` §8.
+upgrade to a C-style array pointer.
 
 ```c
 int *_Owned _ArrayElem arr = safe_malloc_array(10, 0);
@@ -221,7 +221,7 @@ file.cbs:12:13: error: use of moved value: `b`
 ```
 The compiler currently does NOT print a `note:` for where `b` was moved. Use
 LSP `hover` on `b`'s declaration to see its full ownership flow (it shows
-`Moved into foo()` with the exact line). See `/bsc-compile` §5 for LSP setup.
+`Moved into foo()` with the exact line).
 
 **Lifetime / borrow returns:**
 ```
@@ -243,8 +243,7 @@ an owned value instead.
 
 **When the diagnostic still isn't enough, use LSP hover:**
 
-Hover on the complaining variable — BSC's LSP (when configured; see
-`/bsc-compile` §5) reports its **full ownership timeline including the
+Hover on the complaining variable — BSC's LSP reports its **full ownership timeline including the
 live range**:
 
 ```
@@ -402,8 +401,7 @@ IfStmt for the variable you suspect. If the compiler's machinery is intact, the
 bug is in your library's heap-pointer aliasing.
 
 **Do NOT use `clang -cc1 -fsyntax-only` for this** — it lacks system includes,
-which makes every `_Owned struct` spuriously "invalid" in the AST. See the
-`/bsc-compile` skill §6 for details.
+which makes every `_Owned struct` spuriously "invalid" in the AST.
 
 ### 8.4 Common library-level causes of double-free
 
@@ -646,8 +644,6 @@ on a callee reading through a borrow of an in-scope `_Owned` local**, including:
 | Uninitialized local | Initialize before use; field-level tracking applies |
 | Wrong return value from borrow of owned local | Stash into a local first; see §8.7 |
 
-> For detailed error codes, see `bsc-errors` Skill
 > For safe zone rules, see `bsc-safe-zone` Skill
-> For ownership rules, see `bsc-ownership` Skill
 > For nullability rules, see `bsc-nullability` Skill
 > For initialization analysis, see `bsc-initialization` Skill

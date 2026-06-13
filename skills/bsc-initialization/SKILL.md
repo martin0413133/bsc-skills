@@ -451,5 +451,4 @@ _Safe void example(int cond) {
 Note: `ensure_init` contract verification is active whenever mode is not `none`, even outside safe zones.
 
 > For safe zone rules, see `bsc-safe-zone` Skill
-> For ownership initialization patterns, see `bsc-ownership` Skill
 > For common initialization mistakes, see `bsc-common-mistakes` Skill

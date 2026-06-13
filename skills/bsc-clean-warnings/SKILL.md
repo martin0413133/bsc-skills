@@ -40,7 +40,7 @@ description: "BiSheng C 编译告警清理。Use when users ask to fix BSC compi
 
 **修复方式：** 使用类型转换宏（见 bsc-migrate-check Skill）
 
-### ownership（所有权）→ bsc-ownership
+### ownership（所有权）→ bsc-migrate-check
 
 | 诊断 ID | 错误消息 | 说明 |
 |---------|---------|------|

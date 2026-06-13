@@ -262,7 +262,5 @@ _Safe void test(void) {
 
 Without the option, behavior is equivalent to `-nullability-check=safeonly`.
 
-> For ownership and `_Owned _Nullable`, see `bsc-ownership` Skill
 > For borrowing and `_Borrow _Nullable`, see `bsc-borrowing` Skill
 > For safe zones, see `bsc-safe-zone` Skill
-> For nullability errors (BSC-E04xx), see `bsc-errors` Skill

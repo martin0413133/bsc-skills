@@ -155,7 +155,6 @@ for file in files:
 
         读取 bsc-migrate-workflow skill 了解修复策略。
         读取 bsc-borrowing skill 了解借用规则。
-        读取 bsc-ownership skill 了解所有权规则。
 
         注意：
         - 只修改这个文件，不要修改其他文件

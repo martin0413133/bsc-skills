@@ -184,7 +184,7 @@ void free_struct(struct WithPtr *s) {
 
 本次迁移不使用：
 - `_Owned struct`
-- 泛型
+- 泛型（仅__bishengc分支下受限使用，仅inline函数使用）
 - 成员函数
 - Trait
 

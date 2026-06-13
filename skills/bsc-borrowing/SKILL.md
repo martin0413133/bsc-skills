@@ -19,7 +19,7 @@ take ownership** must use `_Borrow`, never `_Owned`.
 that. Defaulting to `_Owned` everywhere makes every call site a one-shot move
 and forces ugly re-allocation patterns at the call sites — that's wrong.
 
-For a translation context, see `/c-to-bsc` Step 2.5.
+For a translation context, follow the BSC migration workflow.
 
 ## CRITICAL: `_Borrow` Syntax
 
@@ -392,7 +392,5 @@ type-compatibility, no-borrow-of-borrow, etc.) applies identically to
 `&_Mut arr[i]` and immediately bind it to a plain `_Borrow`; name it explicitly
 only when you need to subscript or step.
 
-> For ownership (owning pointers), see `bsc-ownership` Skill
 > For safe zones that require borrows, see `bsc-safe-zone` Skill
 > For nullability with borrows, see `bsc-nullability` Skill
-> For borrow errors (BSC-E02xx), see `bsc-errors` Skill

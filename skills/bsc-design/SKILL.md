@@ -1,6 +1,6 @@
 ---
 name: bsc-design
-description: "BiSheng C design and architecture decisions. Load this Skill BEFORE writing a plan, proposal, or implementation that involves any non-trivial BSC change — including: new modules or APIs, new structs (especially _Owned struct), new functions with _Owned/_Borrow parameters, refactors that change ownership flow, adding features to existing types, choosing where the _Safe/_Unsafe boundary goes, deciding between value types and *_Owned pointers, member-function vs free-function organization, union-replacement strategies, or destructor design. Use this Skill at PLANNING time, not after the plan is written. Skip only for: typo fixes, comment edits, single-line bug fixes that don't change types or signatures."
+description: "BiSheng C design and architecture decisions. Load this Skill BEFORE writing a plan, proposal, or implementation that involves any non-trivial BSC change — including: new modules or APIs, new functions with _Owned/_Borrow parameters, refactors that change ownership flow, adding features to existing types, choosing where the _Safe/_Unsafe boundary goes, deciding between value types and *_Owned pointers, union-replacement strategies, or destructor design. Use this Skill at PLANNING time, not after the plan is written. Skip only for: typo fixes, comment edits, single-line bug fixes that don't change types or signatures."
 ---
 
 # BiSheng C Design Skill
