@@ -233,6 +233,27 @@ _Unsafe {
 
 ---
 
+## H. 双编译宏（`SAFE_MEMALLOC` / `SAFE_FREE` 系列）的 nullability
+
+`common/bsc_compat.h` 提供的双编译宏在 BSC 模式下展开为 `bsc_malloc<T>()` / `bsc_free<T>(p)` 等泛型函数。**这些泛型函数的返回值和参数 nullability 跟 `bishengc_safety.hbs` 里的 `safe_malloc<T>(val)` / `safe_free` 不一样**，迁移时极易踩坑。
+
+| ID | 写法 | 结果 | 说明 |
+|----|------|------|------|
+| H1 | `int *_Owned p = SAFE_MEMALLOC(int);` | ❌ | `nonnull pointer cannot be assigned by nullable pointer` —— `bsc_malloc<T>` 返回 `_Nullable` |
+| H2 | `int *_Owned _Nullable p = SAFE_MEMALLOC(int); SAFE_FREE(p);` | ✅ | 正确写法 |
+| H3 | `SAFE_FREE(p)` 其中 `p` 是 `_Owned _Nullable` | ✅ | `bsc_free<T>` 参数标 `_Nullable` |
+| **H4** | `SAFE_FREE_ARR(arr)` 其中 `arr` 是 `_Owned _ArrayElem _Nullable` | ❌ | `cannot pass nullable pointer argument` —— `bsc_free_array<T>` 参数标 `_Null_unspecified`（BSC 编译器 bug 绕过） |
+| H5 | `if (arr != nullptr) SAFE_FREE_ARR(arr);` narrow 后 | ✅ | 唯一正确写法 |
+
+**规则汇总：**
+- `SAFE_MEMALLOC` / `SAFE_CALLOC` / `SAFE_MEMALLOC_ARR` / `SAFE_CALLOC_ARR` **全部返回 `_Nullable`**。本地变量必须配 `_Nullable`，或先 narrow 才能转给 `*OWNED` 形参。
+- `SAFE_FREE` 接 `_Nullable`：✅
+- `SAFE_FREE_ARR` **不接** `_Nullable`：❌，必须 narrow（`if (arr != VOS_NULL_PTR)`）再调。原因写在 `bsc_compat.h` 的 `bsc_free_array` 注释里——BSC 编译器对 `__move_array_to_raw + _Nullable + void* cast` 的组合无法正确剥离 `_Owned`，绕过法是参数标 `_Null_unspecified`，把 narrow 责任推给调用方。
+
+这一节对应文档常见错误：把 `safe_malloc<int>(0)`（返回 non-null，panic-on-OOM）"等价"替换成 `SAFE_MEMALLOC(int)`（返回 `_Nullable`，OOM 返回 nullptr）。语义不同，编译器在 H1/H4 上会拦下，但 docs 里 LHS 类型若仍写 `*_Owned`（漏 `_Nullable`）就会同样报错。
+
+---
+
 ## 关键规则速查（Cheat Sheet）
 
 ```

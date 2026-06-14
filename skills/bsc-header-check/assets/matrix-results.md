@@ -89,3 +89,8 @@
 | G6 | 裸 → _Borrow 在 _Unsafe 块里只 (T*) cast | ERR | incompatible _Borrow types, cannot cast 'int *' to 'int *_Borrow' |
 | G7 | 裸 → _Borrow 在 _Unsafe 块里 (T*_Borrow) cast | OK |  |
 | G8 | &_Const *raw_ptr 在 _Safe 区取借用 | ERR | '*' operator is forbidden in the safe zone |
+| H1 | SAFE_MEMALLOC 返回 _Nullable，赋给 *_Owned 失败 | ERR | nonnull pointer cannot be assigned by nullable pointer |
+| H2 | SAFE_MEMALLOC 赋给 *_Owned _Nullable 成功 | OK |  |
+| H3 | SAFE_FREE 接 _Nullable | OK |  |
+| H4 | SAFE_FREE_ARR 接 _Nullable 失败 | ERR | cannot pass nullable pointer argument |
+| H5 | SAFE_FREE_ARR narrow 后 OK | OK |  |

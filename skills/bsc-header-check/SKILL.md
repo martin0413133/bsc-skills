@@ -145,15 +145,15 @@ static MyStruct *_Nullable g_inst = VOS_NULL_PTR;
 `OWNED` 单对象**不能**下标 / 算术。要堆数组就用 `*OWNED_ARRAY`：
 
 ```c
-// 分配 / 释放
+// 分配
 int *OWNED_ARRAY _Nullable arr = SAFE_MEMALLOC_ARR(int, n);
-SAFE_FREE_ARR(arr);
+if (arr == VOS_NULL_PTR) return;       // 必须 narrow，因为下面 SAFE_FREE_ARR 不接 _Nullable
 
-// 下标 OK
+// 下标 OK（narrow 之后 arr 是 Nonnull）
 arr[0] = 1;
 
 // ❌ ++ 不允许（OWNED 数组的"头指针"不可移动）
-arr++;   // error   
+arr++;   // error
 
 // ✅ 借出元素位置作为迭代器
 int *BORROW_ARRAY it = &_Mut arr[0];
@@ -165,6 +165,9 @@ f(arr, n);                   // error: forbidden in the safe zone
 
 // ✅ 显式借用第一个元素
 f(&_Mut arr[0], n);          // OK
+
+// 释放
+SAFE_FREE_ARR(arr);
 ```
 
 形参 / 返回值 / 结构体成员都可以是 `T *OWNED_ARRAY`。`SAFE_MEMALLOC_ARR(T, n)` 总是返回 `_Nullable`，本地变量必须声明为 `*OWNED_ARRAY _Nullable` 或先 narrow 才能转。
@@ -229,8 +232,15 @@ SAFE void free_struct(struct WithPtr *OWNED s) {
 |------|------|
 | `int *OWNED p = nullptr;` | ❌ `nonnull pointer cannot be assigned by nullable pointer` |
 | `int *OWNED _Nullable p = nullptr;` | ✅ |
-| `int *OWNED p = SAFE_MEMALLOC(int);` | ✅（单对象分配返回 non-null） |
-| `int *OWNED_ARRAY _Nullable arr = SAFE_MEMALLOC_ARR(int, n);` | 必须 `_Nullable`（数组分配返回 _Nullable） |
+| `int *OWNED p = SAFE_MEMALLOC(int);` | ❌ `nonnull pointer cannot be assigned by nullable pointer` —— `bsc_malloc<T>` 返回 `_Nullable`，可能 OOM |
+| `int *OWNED _Nullable p = SAFE_MEMALLOC(int);` | ✅（推荐写法，使用前 narrow 到非空） |
+| `int *OWNED_ARRAY _Nullable arr = SAFE_MEMALLOC_ARR(int, n);` | ✅ 数组分配同样返回 `_Nullable` |
+| `SAFE_FREE(p);` 其中 `p` 是 `_Nullable` | ✅ `bsc_free<T>` 参数标 `_Nullable`，可空 |
+| `SAFE_FREE_ARR(arr);` 其中 `arr` 是 `_Nullable` | ❌ `cannot pass nullable pointer argument` —— `bsc_free_array<T>` 参数标 `_Null_unspecified`（BSC 编译器对 `__move_array_to_raw + _Nullable + (void*) cast` 组合有 bug），必须先 `if (arr != VOS_NULL_PTR) { SAFE_FREE_ARR(arr); }` narrow |
+
+> **关键**：项目所有 `SAFE_MEMALLOC` / `SAFE_CALLOC` / `SAFE_MEMALLOC_ARR` / `SAFE_CALLOC_ARR` 都返回 `_Nullable` —— `common/bsc_compat.h` 里 `bsc_malloc<T>` 系列在 OOM 时返回 `nullptr`。本地变量类型必须配 `_Nullable`，或 narrow 后转给 `*OWNED` 形参。这跟 `bishengc_safety.hbs` 的 `safe_malloc<T>(val)`（OOM 内部 panic、返回 non-null）**不同**，迁移时容易混淆。
+>
+> **释放端不对称**：`SAFE_FREE(_Nullable p)` 可空直接调；`SAFE_FREE_ARR(_Nullable arr)` 不可，要先 `if`-narrow。原因写在 `common/bsc_compat.h` `bsc_free_array` 注释里——BSC 编译器对 OWNED 数组 + `_Nullable` + void* cast 组合有 bug，绕过法是参数用 `_Null_unspecified` + 调用方 narrow。
 
 ## `union` 不能含 OWNED / BORROW
 

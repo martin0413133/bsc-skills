@@ -31,7 +31,7 @@ int *p4 = VOS_NULL_PTR;                    // raw pointer is Nullable by default
 // Nonnull pointers:
 int *_Nonnull p5 = &a;
 int *BORROW p6 = &MUT a;           // BORROW is Nonnull by default
-int *OWNED p7 = SAFE_MEMALLOC(int); // OWNED is Nonnull by default
+int *OWNED _Nullable p7 = SAFE_MEMALLOC(int); // SAFE_MEMALLOC returns _Nullable
 ```
 
 ## 3. Trackable Pointers
@@ -83,16 +83,16 @@ nullable pointer.
 
 ## 4. Nullability State Changes
 
-For **Nonnull-marked** pointers: state is always Nonnull. If null-checked, the null branch treats it as null (useful for `OWNED` leak prevention):
+For **Nullable-marked** pointers: state changes as you narrow. After a successful null-check inside an `if`, the pointer is treated as Nonnull; the other branch keeps it as null. This narrowing is what makes `_Nullable` workable in safe zones:
 
 ```c
 SAFE int test(void) {
-    int *OWNED a = SAFE_MEMALLOC(int);  // Nonnull
+    int *OWNED _Nullable a = SAFE_MEMALLOC(int);  // _Nullable
     if (a != VOS_NULL_PTR) {
-        SAFE_FREE(a);
+        SAFE_FREE(a);          // narrowed to Nonnull here
         return 1;
     }
-    return 0;  // ok: no leak error (a treated as null in this branch)
+    return 0;  // ok: no leak (a is null in this branch)
 }
 ```
 

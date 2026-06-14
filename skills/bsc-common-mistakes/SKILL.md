@@ -78,29 +78,29 @@ SAFE void f(void) {
 **#1 LLM mistake.** `OWNED`/`BORROW` go **after the `*`**, not before the type.
 ```c
 // WRONG                              // CORRECT
-// OWNED char* msg                   char *OWNED msg = SAFE_MEMALLOC(char);
+// OWNED char* msg                   char *OWNED _Nullable msg = SAFE_MEMALLOC(char);
 // BORROW int* r                     const int *BORROW r = &BSC_CONST x;
 ```
 Pattern: always `T *OWNED` and `T *BORROW`, never `OWNED T*` or `BORROW T*`.
 
 ### 2.2 Using variable after ownership transfer
 ```c
-int *OWNED p = SAFE_MEMALLOC(int);
-int *OWNED q = p;        // p moved
+int *OWNED _Nullable p = SAFE_MEMALLOC(int);  // SAFE_MEMALLOC returns _Nullable
+int *OWNED _Nullable q = p;        // p moved
 // printf("%d\n", *p);    // error: use of moved value
 ```
 
 ### 2.3 Forgetting to release `OWNED` before scope ends
 ```c
 void f(void) {
-    int *OWNED p = SAFE_MEMALLOC(int);
+    int *OWNED _Nullable p = SAFE_MEMALLOC(int);
     SAFE_FREE(p);   // must release: free, pass, or return
 }
 ```
 
 ### 2.4 Pointer arithmetic on `OWNED`
 ```c
-int *OWNED p = SAFE_MEMALLOC(int);
+int *OWNED _Nullable p = SAFE_MEMALLOC(int);
 // p++;                    // error: no arithmetic on OWNED
 // p[3] = 0;               // error: no [] on plain OWNED
 ```
@@ -112,6 +112,7 @@ upgrade to a C-style array pointer.
 
 ```c
 int *OWNED_ARRAY _Nullable arr = SAFE_MEMALLOC_ARR(int, 10);
+if (arr == VOS_NULL_PTR) return;       // SAFE_FREE_ARR refuses _Nullable, narrow first
 arr[3] = 3;                            // ok: _ArrayElem allows subscript
 // arr += 1;                           // error: still no arithmetic
 SAFE_FREE_ARR(arr);

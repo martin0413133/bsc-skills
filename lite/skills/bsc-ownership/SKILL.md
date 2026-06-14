@@ -10,8 +10,8 @@ description: "BiSheng C ownership. When you write OWNED pointers, manage heap me
 `OWNED` is a **pointer qualifier**, like `const`. It goes AFTER `*`, never before the type.
 
 ```c
-int *OWNED p = SAFE_MEMALLOC(int);    // CORRECT
-OWNED int* p = ...;                    // WRONG — compile error
+int *OWNED _Nullable p = SAFE_MEMALLOC(int);    // CORRECT (SAFE_MEMALLOC returns _Nullable)
+OWNED int* p = ...;                              // WRONG — compile error
 ```
 
 Pattern: `T *OWNED`. Never `OWNED T*`.
@@ -29,14 +29,20 @@ Always prefer the project's dual-compile macros from `common/bsc_compat.h` — t
 ```c
 #include "bsc_compat.h"
 
-int *OWNED p = SAFE_MEMALLOC(int);       // single-object alloc (uninit)
-int *OWNED q = SAFE_CALLOC(int);         // single-object alloc (zeroed)
-SAFE_FREE(p);                             // free single-object OWNED
+int *OWNED _Nullable p = SAFE_MEMALLOC(int);       // single-object alloc (uninit)
+int *OWNED _Nullable q = SAFE_CALLOC(int);         // single-object alloc (zeroed)
+SAFE_FREE(p);                                       // ✅ SAFE_FREE accepts _Nullable
+SAFE_FREE(q);
 
 int *OWNED_ARRAY _Nullable arr = SAFE_MEMALLOC_ARR(int, n);
-int *OWNED_ARRAY _Nullable arr2 = SAFE_CALLOC_ARR(int, n);
-SAFE_FREE_ARR(arr);                       // free OWNED array
+if (arr == VOS_NULL_PTR) return;                    // narrow before SAFE_FREE_ARR
+... use arr ...
+SAFE_FREE_ARR(arr);                                 // ❌ would error on _Nullable
 ```
+
+> **All four allocators return `_Nullable`** — under BSC they return `nullptr` on OOM, and the local variable type must match. If a downstream API takes a non-null `*OWNED`, narrow first: `if (p != VOS_NULL_PTR) { take(p); }`.
+>
+> **Release asymmetry**: `SAFE_FREE(_Nullable p)` works; `SAFE_FREE_ARR(_Nullable arr)` does NOT — the array-release macro requires Nonnull. Always narrow before `SAFE_FREE_ARR`. See `bsc-nullability` §8 for the BSC-compiler bug that forces this.
 
 Do **not** call `safe_malloc<T>` / `safe_free` from `bishengc_safety.hbs` directly — those are BSC-only generic templates and break dual compilation. Always go through the `SAFE_*` macros.
 
@@ -56,7 +62,8 @@ Passing `OWNED` to a function consumes it:
 ```c
 void consume(int *OWNED p);   // takes ownership
 
-int *OWNED p = SAFE_MEMALLOC(int);
+int *OWNED _Nullable p = SAFE_MEMALLOC(int);
+if (p == VOS_NULL_PTR) return;  // narrow before passing to a Nonnull-taking consume
 consume(p);                     // ownership moved
 // p is now unusable — using it is a compile error
 ```
@@ -113,7 +120,7 @@ Use `OWNED` only on local variables, function parameters, return types, and stru
 
 **Use after move:**
 ```c
-int *OWNED p = SAFE_MEMALLOC(int);
+int *OWNED _Nullable p = SAFE_MEMALLOC(int);
 consume(p);           // moved
 int x = *p;           // ERROR: p is moved
 ```

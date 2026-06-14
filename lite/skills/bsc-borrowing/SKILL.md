@@ -103,10 +103,12 @@ SAFE const int *BORROW get_field(const Node *BORROW n) {
 ## 7. Borrowing From `OWNED`
 
 ```c
-int *OWNED p = SAFE_MEMALLOC(int);
-const int *BORROW r = &BSC_CONST *p;     // borrow the pointee
+int *OWNED _Nullable p = SAFE_MEMALLOC(int);
+if (p == VOS_NULL_PTR) return;
+*p = 42;
+const int *BORROW r = &BSC_CONST *p;     // borrow the (now-narrowed) pointee
 int v = *r;
-SAFE_FREE(p);                           // borrow r must have ended by now
+SAFE_FREE(p);                            // borrow r must have ended by now
 ```
 
 ## 8. Nullable Borrows

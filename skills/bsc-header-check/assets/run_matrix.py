@@ -322,6 +322,31 @@ case("G8", "&_Const *raw_ptr 在 _Safe 区取借用",
      "extern _Safe void take(const int *_Borrow b);\n"
      "_Safe void use(void){ take(&_Const *get_raw()); }")
 
+# ========== H: 双编译宏的 nullability ==========
+# 不通过 bsc_compat.h（用 -include 同名宏定义模拟项目宏，固化在 SKILL.md 文档里的语义）
+case("H1", "SAFE_MEMALLOC 返回 _Nullable，赋给 *_Owned 失败",
+     "#include \"/home/zly/bsc/BiShengCSkills/common/bsc_compat.h\"\n"
+     "_Safe void f(void){ int *_Owned p = SAFE_MEMALLOC(int); _Unsafe { (void)p; } }")
+case("H2", "SAFE_MEMALLOC 赋给 *_Owned _Nullable 成功",
+     "#include \"/home/zly/bsc/BiShengCSkills/common/bsc_compat.h\"\n"
+     "_Safe void f(void){ int *_Owned _Nullable p = SAFE_MEMALLOC(int); SAFE_FREE(p); }")
+case("H3", "SAFE_FREE 接 _Nullable",
+     "#include \"/home/zly/bsc/BiShengCSkills/common/bsc_compat.h\"\n"
+     "_Safe void f(void){ int *_Owned _Nullable p = SAFE_MEMALLOC(int); SAFE_FREE(p); }")
+case("H4", "SAFE_FREE_ARR 接 _Nullable 失败",
+     "#include \"/home/zly/bsc/BiShengCSkills/common/bsc_compat.h\"\n"
+     "_Safe void f(void){\n"
+     "  int *_Owned _ArrayElem _Nullable arr = SAFE_MEMALLOC_ARR(int, 10);\n"
+     "  SAFE_FREE_ARR(arr);\n"
+     "}")
+case("H5", "SAFE_FREE_ARR narrow 后 OK",
+     "#include \"/home/zly/bsc/BiShengCSkills/common/bsc_compat.h\"\n"
+     "_Safe void f(void){\n"
+     "  int *_Owned _ArrayElem _Nullable arr = SAFE_MEMALLOC_ARR(int, 10);\n"
+     "  if (arr == nullptr) return;\n"
+     "  SAFE_FREE_ARR(arr);\n"
+     "}")
+
 # 输出
 OUT.write_text(
     "| ID | 描述 | 结果 | 首条 error |\n"

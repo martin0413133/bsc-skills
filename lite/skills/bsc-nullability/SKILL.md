@@ -105,13 +105,26 @@ Adding or removing `_Nullable` on an existing API is a **breaking change** for e
 
 Decide nullability at design time, not later.
 
-## 8. Free Accepts `_Nullable`
+## 8. `SAFE_FREE` vs `SAFE_FREE_ARR` — nullability is asymmetric
 
-`SAFE_FREE` / `SAFE_FREE_ARR` — the project's dual-compile macros — wrap a `bsc_free` that already accepts `_Nullable OWNED`, so they are safe to call on a possibly-null pointer:
+The two release macros do **not** behave the same with `_Nullable`:
 
 ```c
-int *OWNED _Nullable p = maybe_alloc();
-SAFE_FREE(p);    // OK even if p is null; macro internalises the cast
+int *OWNED _Nullable p = SAFE_MEMALLOC(int);
+SAFE_FREE(p);    // ✅ OK — bsc_free<T> takes T *OWNED _Nullable
+
+int *OWNED_ARRAY _Nullable arr = SAFE_MEMALLOC_ARR(int, 10);
+SAFE_FREE_ARR(arr);   // ❌ "cannot pass nullable pointer argument"
+```
+
+`bsc_free_array<T>` has to declare its parameter `_Null_unspecified` instead of `_Nullable` — BSC's compiler can't strip `_Owned` correctly when `__move_array_to_raw` is combined with a `_Nullable` `void*` cast (see the long comment in `common/bsc_compat.h`). The workaround pushed onto callers: **narrow first**, then free.
+
+```c
+int *OWNED_ARRAY _Nullable arr = SAFE_MEMALLOC_ARR(int, 10);
+if (arr == VOS_NULL_PTR) return;
+/* arr is Nonnull from here */
+... use arr ...
+SAFE_FREE_ARR(arr);   // ✅
 ```
 
 If you must call the underlying BSC primitive directly (BSC-only TU, e.g. inside `bsc_compat.h`), the cast `(void *_Nullable OWNED)p` is required: if the source is `_Nullable`, the cast must preserve it — narrowing to `_Nonnull` is a type error.
