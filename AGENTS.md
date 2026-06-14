@@ -46,12 +46,12 @@ The test: every changed line should trace directly to the user's request.
 
 项目要求同时支持标准 C (stdc) 和 BiSheng C (bsc) 双编译。
 
-- **禁止直接使用 BSC-only 原语**（如 `_Owned`, `_Borrow`, `_Safe`, `_Unsafe`, `__take_from_raw`, `__move_to_raw`, `nullptr` 等）。
+- **禁止直接使用 BSC-only 原语**（如 `_Owned`, `_Borrow`, `_Safe`, `_Unsafe`, `nullptr`, `__take_from_raw`, `__move_to_raw` 等）。除定义宏的文件（`common/bsc_compat.h`）和解释原理的文档（`.md` 文件）外，所有源码必须使用 `common/bsc_compat.h` 中定义的宏替代。
 - **必须使用 `common/bsc_compat.h` 中定义的公共宏**，例如：
   - 指针限定符：`OWNED` (替代 `_Owned`), `BORROW` (替代 `_Borrow`), `BSC_CONST`, `MUT`
   - 安全区域：`SAFE` (替代 `_Safe`), `UNSAFE` (替代 `_Unsafe`)
   - 空指针：`VOS_NULL_PTR` (替代 `nullptr`)
-  - 类型转换：`TO_OWNED(T, p)`, `FROM_OWNED(T, p)`, `TO_BORROW(T, p)`, `FROM_BORROW(T, p)`
+  - 类型转换：`TO_OWNED(T, p)`, `FROM_OWNED(T, p)`, `GET_BORROW_FROM_PTR(T, p)`（**注意：没有 `FROM_BORROW`**——`BORROW` → 裸指针必须显式 `UNSAFE { (T *)b }` 并写注释说明原因）
   - 内存管理：`SAFE_MEMALLOC(T)`, `SAFE_CALLOC(T)`, `SAFE_FREE(p)`, `SAFE_MEMALLOC_ARR(T, n)`, `SAFE_CALLOC_ARR(T, n)`, `SAFE_FREE_ARR(p)`
   - 指针交换：`SAFE_SWAP_PTR(l, r)`
 - 标准 C 编译时，这些宏展开为空或直接调用；BSC 编译时展开为对应关键字和内置函数。
@@ -123,7 +123,7 @@ Strong success criteria let you loop independently. Weak criteria ("make it work
 
 ---
 
-# BiSheng C (BSC) — MUST READ before writing any .cbs code
+# BiSheng C (BSC) — MUST READ before writing any BSC code
 
 ## Pointer Qualifier Grammar (CRITICAL)
 
@@ -156,10 +156,10 @@ rewrite to `T *_Owned`. The pattern is ALWAYS `T *_Owned`.
 
 ## Quick Reference
 
-- Files: `.cbs` (source), `.hbs` (header). Compile: `clang file.cbs -o output`
-- `.c`/`.h` files can be compiled as BSC with `-x bsc` (or `-xbsc`, both work): `clang -x bsc file.c -o output`
-- `#include "bishengc_safety.hbs"` for safe APIs
-- Prefer `safe_malloc<T>(val)` (returns `T *_Owned`, no cast) and `safe_free((void *_Owned)p)`
+- 文件扩展名：`.c`（源码）、`.h`（头文件），与标准 C 一致
+- BSC 编译：通过 `-xbsc` 选项启用 BSC 编译：`clang -xbsc file.c -o output`
+- `#include "bsc_compat.h"` —— the project's dual-compile shim (do NOT include `bishengc_safety.hbs` directly; its `safe_malloc<T>` / `safe_free` are BSC-only generics and break dual compilation)
+- Prefer the dual-compile macros: `SAFE_MEMALLOC(T)` / `SAFE_CALLOC(T)` for single objects, `SAFE_MEMALLOC_ARR(T, n)` / `SAFE_CALLOC_ARR(T, n)` for arrays, `SAFE_FREE(p)` / `SAFE_FREE_ARR(arr)` for release
 - Raw↔`_Owned` direct C casts are **forbidden even in `_Unsafe`**. Use the builtins:
   - Raw → `_Owned`: `__take_from_raw(raw_ptr)` (after null-check if nullability-check is on)
   - `_Owned` → raw: `__move_to_raw(owned_ptr)` (transfers ownership) OR `(T *)&_Mut *owned_ptr` (just borrows, keeps ownership)
@@ -181,14 +181,7 @@ If this section still says `[FILL IN: ...]`, **ASK the user** for the project's 
 
 ## Code Verification
 
-After writing or editing any `.cbs`/`.hbs` file (or `.c`/`.h` compiled with `-x bsc`), run the project's verify command from the section above. Fix all compiler errors before reporting the task complete.
-
-## LSP — Use Proactively
-
-BSC-aware clangd exposes ownership flow and live ranges. Before non-trivial changes to
-`_Owned`/`_Borrow` code, `hover` on the variable to see where it was moved, borrowed, or
-freed — don't guess from local context. For the full reference (availability probe,
-known clangd limitations, fallback-to-Grep rules), load `/bsc-lsp`.
+After writing or editing any BSC code (`.c`/`.h` compiled with `-xbsc`), run the project's verify command from the section above. Fix all compiler errors before reporting the task complete.
 
 ## When to Load Other Skills
 

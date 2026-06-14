@@ -95,14 +95,14 @@ Skills auto-invoke when you're working on relevant BSC code — no explicit invo
 /bsc-design          ← load BEFORE planning any non-trivial BSC change
 /c-to-bsc            ← load BEFORE translating C code to BSC
 /bsc-lsp             ← load to inspect ownership flow via clangd hover
-/bsc-ownership       ← move semantics, _Owned structs, destructors
-/bsc-borrowing       ← _Borrow, &_Const, &_Mut, lifetime rules
-/bsc-safe-zone       ← _Safe/_Unsafe restrictions and patterns
+/bsc-ownership       ← move semantics, OWNED structs, destructors
+/bsc-borrowing       ← BORROW, &BSC_CONST, &MUT, lifetime rules
+/bsc-safe-zone       ← SAFE/UNSAFE restrictions and patterns
 ```
 
 Two planning agents are also available via the Agent tool (the main agent delegates to them automatically per `CLAUDE.md`):
 
-- **`bsc-planner`** — researches ownership flow across `.cbs` files and returns a plan before non-trivial changes
+- **`bsc-planner`** — researches ownership flow across `.c` files and returns a plan before non-trivial changes
 - **`bsc-learn`** — reviews a completed session's git diff and proposes skill improvements for approval
 
 ### Cursor / Windsurf / Copilot / Codex
@@ -118,10 +118,10 @@ Skills auto-trigger based on their description field. When you ask about ownersh
 | Skill | Triggers on | Description |
 |-------|-------------|-------------|
 | `bsc-overview` | BSC basics, file types, features | Language overview and syntax summary |
-| `bsc-design` | New APIs, structs, ownership flow design, `_Safe`/`_Unsafe` boundary | Design rules for BSC-first APIs — load at planning time |
-| `bsc-ownership` | `_Owned`, destructor, RAII, move semantics | Owned pointers, owned structs, safe_malloc/safe_free |
-| `bsc-borrowing` | `_Borrow`, `&_Const`, `&_Mut` | Immutable/mutable borrows, lifetime rules, NLL |
-| `bsc-safe-zone` | `_Safe`, `_Unsafe`, safe zone errors | Safe zone restrictions, pointer conversion matrix, unsafe escape |
+| `bsc-design` | New APIs, structs, ownership flow design, `SAFE`/`UNSAFE` boundary | Design rules for BSC-first APIs — load at planning time |
+| `bsc-ownership` | `OWNED`, destructor, RAII, move semantics | Owned pointers, owned structs, SAFE_MEMALLOC/SAFE_FREE |
+| `bsc-borrowing` | `BORROW`, `&BSC_CONST`, `&MUT` | Immutable/mutable borrows, lifetime rules, NLL |
+| `bsc-safe-zone` | `SAFE`, `UNSAFE`, safe zone errors | Safe zone restrictions, pointer conversion matrix, unsafe escape |
 | `bsc-nullability` | `_Nullable`, `_Nonnull`, null checks | Compile-time nullability tracking, null-check patterns |
 | `bsc-member-function` | `TypeName::method`, `this`, `This` | Methods on structs and primitives, static methods |
 | `bsc-trait` | `_Trait`, `_Impl`, dynamic dispatch | Trait definition, implementation, trait pointers |
@@ -142,7 +142,7 @@ Skills auto-trigger based on their description field. When you ask about ownersh
 
 | Agent | When used | What it does |
 |-------|-----------|--------------|
-| `bsc-planner` | Before non-trivial BSC changes | Reads `.cbs` files, traces ownership flow, returns a plan. Read-only. |
+| `bsc-planner` | Before non-trivial BSC changes | Reads `.c` files, traces ownership flow, returns a plan. Read-only. |
 | `bsc-learn` | After a BSC coding session | Reads the session's git diff and existing skills, proposes skill improvements for approval. Read-only. |
 
 ## Error Reference

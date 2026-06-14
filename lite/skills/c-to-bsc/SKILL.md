@@ -10,30 +10,30 @@ description: "BiSheng C translation from C. When you translate C code to BSC, ad
 **Change the C codebase as little as you can.** Only ADD BSC ownership annotations. Change anything else only if the compiler genuinely requires it.
 
 - Keep `.c`/`.h` extensions; compile with `clang -x bsc file.c` (or `-xbsc`, both work).
-- The one new include you typically need: `#include "bishengc_safety.hbs"` where you use `safe_malloc`/`safe_free`.
+- The one new include you typically need: `#include "bsc_compat.h"` (the project's dual-compile shim) — gives you `SAFE_MEMALLOC`/`SAFE_FREE` and the `OWNED`/`BORROW`/`SAFE`/`UNSAFE` aliases. Do NOT include `bishengc_safety.hbs` directly: its `safe_malloc<T>` / `safe_free` are BSC-only generics and break dual compilation.
 
-## TOP RULE: Safe by Default — `_Unsafe` is Compiler-Driven
+## TOP RULE: Safe by Default — `UNSAFE` is Compiler-Driven
 
-**Mark every function `_Safe`. Write every body as if it were `_Safe`. Add `_Unsafe` ONLY where the compiler reports an error you cannot fix any other way.**
+**Mark every function `SAFE`. Write every body as if it were `SAFE`. Add `UNSAFE` ONLY where the compiler reports an error you cannot fix any other way.**
 
 Workflow:
 
-1. Annotate the function `_Safe`; translate the body with no `_Unsafe`.
-2. Compile. For each diagnostic, first try to fix it **without** `_Unsafe` — convert `&` to `&_Const`/`&_Mut`, swap raw `malloc`/`free` for `safe_malloc`/`safe_free`, fix `_Owned`/`_Borrow`/`_Nullable` annotations, restructure the line.
-3. Only when no `_Safe`-zone form works (variadic `printf`, raw pointer arithmetic, FFI, raw subscripting), wrap the **single offending statement** in `_Unsafe stmt;` (no braces) or `_Unsafe { ... }` (smallest block).
+1. Annotate the function `SAFE`; translate the body with no `UNSAFE`.
+2. Compile. For each diagnostic, first try to fix it **without** `UNSAFE` — convert `&` to `&BSC_CONST`/`&MUT`, swap raw `malloc`/`free` for `SAFE_MEMALLOC`/`SAFE_FREE`, fix `OWNED`/`BORROW`/`_Nullable` annotations, restructure the line.
+3. Only when no `SAFE`-zone form works (variadic `printf`, raw pointer arithmetic, FFI, raw subscripting), wrap the **single offending statement** in `UNSAFE stmt;` (no braces) or `UNSAFE { ... }` (smallest block).
 4. Re-compile and repeat.
 
-Forbidden: marking the whole function `_Unsafe` for one bad line; wrapping multiple lines when one triggered the error; adding `_Unsafe` pre-emptively before compiling; using `_Unsafe` to escape borrow-checker errors (fix the annotations instead).
+Forbidden: marking the whole function `UNSAFE` for one bad line; wrapping multiple lines when one triggered the error; adding `UNSAFE` pre-emptively before compiling; using `UNSAFE` to escape borrow-checker errors (fix the annotations instead).
 
 ## TOP RULE 2: Every Pointer in a Function Signature MUST Be Annotated
 
-**No bare `T *` in any parameter or return type.** Every pointer in a function declaration / definition / parameter list must carry `_Owned` or `_Borrow`, OR fall into one of four narrow raw cases: output double-pointer (`T **out`), function pointer, opaque cast intermediary, or arithmetic cursor.
+**No bare `T *` in any parameter or return type.** Every pointer in a function declaration / definition / parameter list must carry `OWNED` or `BORROW`, OR fall into one of four narrow raw cases: output double-pointer (`T **out`), function pointer, opaque cast intermediary, or arithmetic cursor.
 
 Decision tree:
 
-1. Function frees / transfers / stores → `T *_Owned`.
-2. Function only reads → `const T *_Borrow`.
-3. Function mutates but does not free → `T *_Borrow`.
+1. Function frees / transfers / stores → `T *OWNED`.
+2. Function only reads → `const T *BORROW`.
+3. Function mutates but does not free → `T *BORROW`.
 4. None of the above → re-read the body and the call sites; do NOT leave bare `T *` as a placeholder.
 
 The annotation MUST match between the `.h` declaration and the `.c` definition. A bare-`T*` declaration with an annotated definition (or vice versa) is a bug.
@@ -44,24 +44,24 @@ Node *find(Container *c, int id);
 void enqueue(Container *c, Node *item);
 
 // CORRECT
-const Node *_Borrow find(const Container *_Borrow c, int id);
-void enqueue(Container *_Borrow c, Node *_Owned item);
+const Node *BORROW find(const Container *BORROW c, int id);
+void enqueue(Container *BORROW c, Node *OWNED item);
 ```
 
-## Step 1: Default to `_Safe`; Keep `_Unsafe` Minimal
+## Step 1: Default to `SAFE`; Keep `UNSAFE` Minimal
 
-This is the TOP RULE applied per function. Default the signature to `_Safe`. Compile. Wrap only the lines the compiler rejects in `_Unsafe { ... }` (or `_Unsafe stmt;`).
+This is the TOP RULE applied per function. Default the signature to `SAFE`. Compile. Wrap only the lines the compiler rejects in `UNSAFE { ... }` (or `UNSAFE stmt;`).
 
-**`_Unsafe` is contagious**: an `_Unsafe` function forces every caller to also be in `_Unsafe` context. Don't mark a whole function `_Unsafe` to avoid wrapping one line. A function with an `_Unsafe { ... }` block inside is **still `_Safe`** — that is the whole point.
+**`UNSAFE` is contagious**: an `UNSAFE` function forces every caller to also be in `UNSAFE` context. Don't mark a whole function `UNSAFE` to avoid wrapping one line. A function with an `UNSAFE { ... }` block inside is **still `SAFE`** — that is the whole point.
 
 ```c
-// GOOD — interface _Safe, only the unsafe op is wrapped
-_Safe void log_value(const int *_Borrow v) {
-    _Unsafe { printf("%d\n", *v); }
+// GOOD — interface SAFE, only the unsafe op is wrapped
+SAFE void log_value(const int *BORROW v) {
+    UNSAFE { printf("%d\n", *v); }
 }
 
-// BAD — whole function _Unsafe for one line
-_Unsafe void log_value(const int *_Borrow v) {
+// BAD — whole function UNSAFE for one line
+UNSAFE void log_value(const int *BORROW v) {
     printf("%d\n", *v);
 }
 ```
@@ -70,9 +70,9 @@ _Unsafe void log_value(const int *_Borrow v) {
 
 For every pointer in the code, decide which category it belongs in:
 
-**A — Owned** (`T *_Owned`): the code frees it, or it came from `malloc`/`calloc`/`strdup`.
+**A — Owned** (`T *OWNED`): the code frees it, or it came from `malloc`/`calloc`/`strdup`.
 
-**B — Borrowed** (`T *_Borrow`): it aliases someone else's allocation; the code does NOT free it.
+**B — Borrowed** (`T *BORROW`): it aliases someone else's allocation; the code does NOT free it.
 
 **C — Raw** (plain `T *`): interior pointer, iterator, pointer arithmetic result.
 
@@ -85,30 +85,30 @@ For every pointer in the code, decide which category it belongs in:
 Node *n = (Node*)malloc(sizeof(Node));
 free(n);
 
-// AFTER (BSC, still in .c file, compiled with -x bsc)
-#include "bishengc_safety.hbs"
+// AFTER (BSC, dual-compile via bsc_compat.h)
+#include "bsc_compat.h"
 
-Node *_Owned n = safe_malloc<Node>((Node){0});
-safe_free((void *_Owned)n);
+Node *OWNED n = SAFE_MEMALLOC(Node);  /* or SAFE_CALLOC(Node) if you need zeroing */
+SAFE_FREE(n);
 ```
 
-For variable-size allocations or `strdup`, use raw `malloc` inside `_Unsafe`, then convert to `_Owned` with `__take_from_raw`. **Direct `(T *_Owned)malloc(...)` C casts are forbidden everywhere** — even inside `_Unsafe` — per compiler rule. You MUST use the builtins:
+For variable-size allocations or `strdup`, use raw `malloc` inside `UNSAFE`, then convert to `OWNED` with `__take_from_raw`. **Direct `(T *OWNED)malloc(...)` C casts are forbidden everywhere** — even inside `UNSAFE` — per compiler rule. You MUST use the builtins:
 
 ```c
-_Unsafe {
+UNSAFE {
     char *raw = (char *)malloc(length + 1);
-    if (raw == nullptr) { /* handle */ }
-    char *_Owned buf = __take_from_raw(raw);    // raw → _Owned via builtin
+    if (raw == VOS_NULL_PTR) { /* handle */ }
+    char *OWNED buf = __take_from_raw(raw);    // raw → OWNED via builtin
     // ...use buf...
-    safe_free((void *_Owned)buf);                // safe_free accepts _Owned directly
+    SAFE_FREE(buf);                            // dual-compile-safe free
 }
 ```
 
-Going the other way — `_Owned` → raw — uses `__move_to_raw(p)` (transfers ownership out; `p` becomes unusable) or `(T *)&_Mut *p` (just borrows, `p` keeps ownership).
+Going the other way — `OWNED` → raw — uses `__move_to_raw(p)` (transfers ownership out; `p` becomes unusable) or `(T *)&MUT *p` (just borrows, `p` keeps ownership).
 
 ## Step 4: Annotate Struct Fields
 
-**Rule**: the struct's cleanup/delete function is the source of truth. If cleanup frees `field` → mark `_Owned`. If it doesn't → leave plain (raw pointer) or use a value type.
+**Rule**: the struct's cleanup/delete function is the source of truth. If cleanup frees `field` → mark `OWNED`. If it doesn't → leave plain (raw pointer) or use a value type.
 
 ```c
 // BEFORE (C)
@@ -120,79 +120,79 @@ typedef struct Token {
 
 // AFTER — cleanup frees name and value, kind is plain data
 typedef struct Token {
-    char *_Owned name;
-    char *_Owned value;
+    char *OWNED name;
+    char *OWNED value;
     int kind;
 } Token;
 ```
 
-**`_Borrow` as a struct field is heavily restricted** in BSC — the `_Borrow` field can't borrow from the containing struct or its other members, and a struct containing a `_Borrow` can't itself be borrowed. For back-references (linked lists, trees, graphs with parent pointers), **do NOT** use `_Borrow` — use raw pointers and wrap access in `_Unsafe`. The stdlib `LinkedList<T>` uses raw pointers for this reason.
+**`BORROW` as a struct field is heavily restricted** in BSC — the `BORROW` field can't borrow from the containing struct or its other members, and a struct containing a `BORROW` can't itself be borrowed. For back-references (linked lists, trees, graphs with parent pointers), **do NOT** use `BORROW` — use raw pointers and wrap access in `UNSAFE`. The stdlib `LinkedList<T>` uses raw pointers for this reason.
 
 ## Step 5: Annotate Function Signatures
 
-**Function takes a value it will free** → `_Owned` parameter:
+**Function takes a value it will free** → `OWNED` parameter:
 ```c
-void container_add(Container *_Borrow c, Node *_Owned item);
+void container_add(Container *BORROW c, Node *OWNED item);
 ```
 
-**Function just reads** → `const _Borrow` parameter **and** `const _Borrow` receiver:
+**Function just reads** → `const BORROW` parameter **and** `const BORROW` receiver:
 ```c
-size_t count_items(const Node *_Borrow list);
+size_t count_items(const Node *BORROW list);
 // For getters on a container, both receiver and return must be const:
-const Entry *_Borrow get(const Container *_Borrow this, size_t i);
+const Entry *BORROW get(const Container *BORROW this, size_t i);
 ```
 
-**Function mutates but doesn't free** → mut `_Borrow` parameter:
+**Function mutates but doesn't free** → mut `BORROW` parameter:
 ```c
-void container_clear(Container *_Borrow c);
+void container_clear(Container *BORROW c);
 ```
 
-**Function creates and returns heap memory** → `_Owned` return:
+**Function creates and returns heap memory** → `OWNED` return:
 ```c
-Node *_Owned create_node(void);
+Node *OWNED create_node(void);
 ```
 
-**Const-correctness of getters matters.** If you write a read-only getter with a non-const `Container *_Borrow` receiver, it becomes unreachable from any caller that holds a `const Container *_Borrow`. For read-only accessors (names starting with `get_`/`find_`/`has_`/`count_`/`is_`/`peek_`), make BOTH the receiver and the returned pointer `const`.
+**Const-correctness of getters matters.** If you write a read-only getter with a non-const `Container *BORROW` receiver, it becomes unreachable from any caller that holds a `const Container *BORROW`. For read-only accessors (names starting with `get_`/`find_`/`has_`/`count_`/`is_`/`peek_`), make BOTH the receiver and the returned pointer `const`.
 
-## Step 6: Convert `&` to `&_Const` / `&_Mut` in `_Safe` Functions
+## Step 6: Convert `&` to `&BSC_CONST` / `&MUT` in `SAFE` Functions
 
-In `_Safe` functions, plain `&` is forbidden:
+In `SAFE` functions, plain `&` is forbidden:
 
 ```c
 // BEFORE (C)
-_Safe void init(int *out) { *out = 0; }
-_Safe void caller(void) {
+SAFE void init(int *out) { *out = 0; }
+SAFE void caller(void) {
     int x = 42;
-    init(&x);                              // ERROR in _Safe: plain &
+    init(&x);                              // ERROR in SAFE: plain &
 }
 
 // AFTER (BSC)
-_Safe void init(int *_Borrow out) { *out = 0; }
-_Safe void caller(void) {
+SAFE void init(int *BORROW out) { *out = 0; }
+SAFE void caller(void) {
     int x = 42;
-    init(&_Mut x);                         // writes through → &_Mut
+    init(&MUT x);                         // writes through → &MUT
 }
 ```
 
-Use `&_Const x` when the target is read-only, `&_Mut x` when the target is written.
+Use `&BSC_CONST x` when the target is read-only, `&MUT x` when the target is written.
 
-## Step 7: `_Owned` Pointers With Null
+## Step 7: `OWNED` Pointers With Null
 
-If an `_Owned` pointer can ever be null (init to `nullptr`, error path), add `_Nullable`:
+If an `OWNED` pointer can ever be null (init to `VOS_NULL_PTR`, error path), add `_Nullable`:
 
 ```c
 // WRONG
-cJSON *_Owned item = NULL;                 // ERROR: _Owned is non-null
+cJSON *OWNED item = NULL;                 // ERROR: OWNED is non-null
 
 // CORRECT
-cJSON *_Owned _Nullable item = nullptr;    // OK
+cJSON *OWNED _Nullable item = VOS_NULL_PTR;    // OK
 if (cond) {
     item = create_item();
 }
-safe_free((void *_Nullable _Owned)item);   // safe for nullable
+SAFE_FREE(item);   // safe even when item is _Nullable
 ```
 
-Use `nullptr` instead of `NULL` in BSC code.
+Use `VOS_NULL_PTR` instead of `NULL` in BSC code.
 
 ## Step 8: Compile
 
@@ -202,28 +202,29 @@ clang -x bsc file.c -fsyntax-only
 
 Fix errors iteratively. The most common errors:
 
-- **"unknown type name '_Owned'"** — you wrote `_Owned T*`; rewrite as `T *_Owned`.
-- **"_Owned pointer cannot be null"** — add `_Nullable`.
-- **"use of moved value"** — you passed `_Owned` to a function, then used it again. Use `_Borrow` instead, or pass a clone.
+- **"unknown type name 'OWNED'"** — you wrote `OWNED T*`; rewrite as `T *OWNED`.
+- **"OWNED pointer cannot be null"** — add `_Nullable`.
+- **"use of moved value"** — you passed `OWNED` to a function, then used it again. Use `BORROW` instead, or pass a clone.
 - **"cannot borrow as mutable more than once"** — two mut borrows overlap. Scope them tighter.
-- **"plain & forbidden in _Safe"** — use `&_Const` or `&_Mut`.
+- **"plain & forbidden in SAFE"** — use `&BSC_CONST` or `&MUT`.
 
 ## Checklist
 
 - [ ] Kept `.c`/`.h` extensions; compile with `clang -x bsc file.c`
 - [ ] Platform-specific code (`#ifdef _WIN32`, `__declspec`, etc.) LEFT IN PLACE — BSC clang handles it
 - [ ] `#include` paths unchanged (still reference `.h`)
-- [ ] `#include "bishengc_safety.hbs"` added where safe_malloc/safe_free are used
-- [ ] Functions default to `_Safe`; `_Unsafe` only wraps specific operations (not whole functions)
-- [ ] Every `_Unsafe` corresponds to a real compiler diagnostic that no `_Safe`-zone fix could resolve. No pre-emptive `_Unsafe`; deleting it would re-introduce a compile error.
-- [ ] Every pointer classified: `_Owned`, `_Borrow`, or raw
+- [ ] `#include "bsc_compat.h"` added (the project's dual-compile shim, NOT `bishengc_safety.hbs` directly)
+- [ ] Functions default to `SAFE`; `UNSAFE` only wraps specific operations (not whole functions)
+- [ ] Every `UNSAFE` corresponds to a real compiler diagnostic that no `SAFE`-zone fix could resolve. No pre-emptive `UNSAFE`; deleting it would re-introduce a compile error.
+- [ ] Every pointer classified: `OWNED`, `BORROW`, or raw
 - [ ] Struct fields annotated based on whether the cleanup function frees them
 - [ ] Every pointer in every function signature annotated — no bare `T *` in parameter or return type unless it is a documented raw case (output double-pointer, function pointer, opaque cast, arithmetic cursor); declarations and definitions agree
 - [ ] Function parameters and returns annotated
-- [ ] Read-only getters (`get_`/`find_`/`has_`/`count_`/`is_`/`peek_`) take `const T *_Borrow this` AND return `const ...*_Borrow`
-- [ ] `malloc` → `safe_malloc<T>(val)` where size is a single `T`
-- [ ] `free` → `safe_free((void *_Owned)p)` or `safe_free((void *_Nullable _Owned)p)`
-- [ ] Plain `&` in `_Safe` converted to `&_Const` or `&_Mut`
-- [ ] `NULL` → `nullptr`
-- [ ] `_Owned` pointers that can be null marked `_Nullable`
+- [ ] Read-only getters (`get_`/`find_`/`has_`/`count_`/`is_`/`peek_`) take `const T *BORROW this` AND return `const ...*BORROW`
+- [ ] `malloc(sizeof(T))` → `SAFE_MEMALLOC(T)`; `calloc(1, sizeof(T))` → `SAFE_CALLOC(T)`
+- [ ] `malloc(n*sizeof(T))` → `SAFE_MEMALLOC_ARR(T, n)`; `calloc(n, sizeof(T))` → `SAFE_CALLOC_ARR(T, n)`
+- [ ] `free(p)` → `SAFE_FREE(p)`; `free(arr)` for array → `SAFE_FREE_ARR(arr)`
+- [ ] Plain `&` in `SAFE` converted to `&BSC_CONST` or `&MUT`
+- [ ] `NULL` → `VOS_NULL_PTR`
+- [ ] `OWNED` pointers that can be null marked `_Nullable`
 - [ ] Code compiles with `clang -x bsc file.c -fsyntax-only`

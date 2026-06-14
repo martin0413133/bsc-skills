@@ -18,25 +18,25 @@ description: "BiSheng C 编译告警清理。Use when users ask to fix BSC compi
 
 ### type-mismatch（类型不一致）→ bsc-migrate-check
 
-> 迁移中最常见的问题。BSC 引入了新类型，裸指针和 `_Owned`/`_Borrow` 指针不能直接 cast。
+> 迁移中最常见的问题。BSC 引入了新类型，裸指针和 `OWNED`/`BORROW` 指针不能直接 cast。
 
 | 诊断 ID | 错误消息 | 说明 |
 |---------|---------|------|
 | `err_incompatible_pointer_cast` | `incompatible conversion from pointer type` | 指针类型不兼容转换 |
 | `err_incompatible_const_cast` | `incompatible conversion from const type` | const 类型不兼容转换 |
-| `err_incompatible_owned_cast` | `incompatible conversion from non _Owned type to _Owned type` | 非 _Owned 转 _Owned 不兼容 |
-| `err_owned_raw_cast_disallowed` | `cannot cast between _Owned and raw pointer` | 禁止 _Owned 和 raw 指针直接转换 |
-| `err_owned_array_raw_cast_disallowed` | `cannot cast between _Owned _ArrayElem and raw pointer` | 禁止 _Owned _ArrayElem 和 raw 指针直接转换 |
-| `err_owned_qualcheck_incompatible` | `incompatible _Owned types, cannot cast` | _Owned 类型不兼容 |
-| `err_borrow_qualcheck_incompatible` | `incompatible _Borrow types, cannot cast` | _Borrow 类型不兼容 |
-| `err_owned_funcPtr_incompatible` | `cannot cast %0 to %1` | _Owned 函数指针不兼容 |
-| `err_funcPtr_incompatible` | `incompatible _Borrow function pointer types` | _Borrow 函数指针不兼容 |
-| `err_nested_owned_borrow_type_check` | `type cannot be qualified by` | 嵌套 _Owned/_Borrow 类型检查 |
-| `err_owned_qualifier_non_pointer` | `type cannot be qualified by` | 非指针类型不能用 _Owned |
-| `err_typecheck_invalid_owned_binOp` | `invalid operands to binary expression` | _Owned 指针不支持二元运算 |
-| `err_typecheck_invalid_owned_arrsub` | `_Owned pointer type do not support ArraySubscript` | _Owned 指针不支持下标 |
-| `err_typecheck_invalid_borrow_not_pointer` | `_Borrow type requires a pointer or reference` | _Borrow 类型必须是指针或引用 |
-| `err_borrow_qualcheck_compare` | `incompatible _Borrow types, cannot be compared` | _Borrow 类型不兼容不能比较 |
+| `err_incompatible_owned_cast` | `incompatible conversion from non OWNED type to OWNED type` | 非 OWNED 转 OWNED 不兼容 |
+| `err_owned_raw_cast_disallowed` | `cannot cast between OWNED and raw pointer` | 禁止 OWNED 和 raw 指针直接转换 |
+| `err_owned_array_raw_cast_disallowed` | `cannot cast between OWNED _ArrayElem and raw pointer` | 禁止 OWNED _ArrayElem 和 raw 指针直接转换 |
+| `err_owned_qualcheck_incompatible` | `incompatible OWNED types, cannot cast` | OWNED 类型不兼容 |
+| `err_borrow_qualcheck_incompatible` | `incompatible BORROW types, cannot cast` | BORROW 类型不兼容 |
+| `err_owned_funcPtr_incompatible` | `cannot cast %0 to %1` | OWNED 函数指针不兼容 |
+| `err_funcPtr_incompatible` | `incompatible BORROW function pointer types` | BORROW 函数指针不兼容 |
+| `err_nested_owned_borrow_type_check` | `type cannot be qualified by` | 嵌套 OWNED/BORROW 类型检查 |
+| `err_owned_qualifier_non_pointer` | `type cannot be qualified by` | 非指针类型不能用 OWNED |
+| `err_typecheck_invalid_owned_binOp` | `invalid operands to binary expression` | OWNED 指针不支持二元运算 |
+| `err_typecheck_invalid_owned_arrsub` | `OWNED pointer type do not support ArraySubscript` | OWNED 指针不支持下标 |
+| `err_typecheck_invalid_borrow_not_pointer` | `BORROW type requires a pointer or reference` | BORROW 类型必须是指针或引用 |
+| `err_borrow_qualcheck_compare` | `incompatible BORROW types, cannot be compared` | BORROW 类型不兼容不能比较 |
 
 **修复方式：** 使用类型转换宏（见 bsc-migrate-check Skill）
 
@@ -49,16 +49,16 @@ description: "BiSheng C 编译告警清理。Use when users ask to fix BSC compi
 | `err_ownership_use_all_moved` | `use of all moved value: '%0'` | 使用全部移动的值 |
 | `err_ownership_use_uninit` | `use of uninitialized value: '%0'` | 使用未初始化的值 |
 | `err_ownership_use_possibly_uninit` | `use of possibly uninitialized value: '%0'` | 使用可能未初始化的值 |
-| `err_ownership_assign_owned` | `assign to _Owned value: '%0'` | 赋值给 _Owned 值 |
+| `err_ownership_assign_owned` | `assign to OWNED value: '%0'` | 赋值给 OWNED 值 |
 | `err_ownership_assign_partially_moved` | `assign to partially moved value: '%0'` | 赋值给部分移动的值 |
 | `err_ownership_assign_all_moved` | `assign to all moved value: '%0'` | 赋值给全部移动的值 |
-| `err_ownership_assign_field_owned` | `assign to part of _Owned value: '%0'` | 赋值给 _Owned 值的部分 |
+| `err_ownership_assign_field_owned` | `assign to part of OWNED value: '%0'` | 赋值给 OWNED 值的部分 |
 | `err_ownership_assign_field_moved` | `assign to part of moved value: '%0'` | 赋值给移动值的部分 |
-| `err_owned_raw_cast_disallowed` | `cannot cast between _Owned and raw pointer` | 禁止 _Owned 和 raw 指针转换 |
-| `err_owned_array_raw_cast_disallowed` | `cannot cast between _Owned _ArrayElem and raw pointer` | 禁止 _Owned _ArrayElem 和 raw 指针转换 |
-| `err_typecheck_invalid_owned_binOp` | `invalid operands to binary expression` | _Owned 指针不支持二元运算 |
-| `err_typecheck_invalid_owned_arrsub` | `_Owned pointer type do not support ArraySubscript` | _Owned 指针不支持下标 |
-| `err_owned_temporary_memLeak` | `memory leak because temporary variable is _Owned` | 临时变量内存泄漏 |
+| `err_owned_raw_cast_disallowed` | `cannot cast between OWNED and raw pointer` | 禁止 OWNED 和 raw 指针转换 |
+| `err_owned_array_raw_cast_disallowed` | `cannot cast between OWNED _ArrayElem and raw pointer` | 禁止 OWNED _ArrayElem 和 raw 指针转换 |
+| `err_typecheck_invalid_owned_binOp` | `invalid operands to binary expression` | OWNED 指针不支持二元运算 |
+| `err_typecheck_invalid_owned_arrsub` | `OWNED pointer type do not support ArraySubscript` | OWNED 指针不支持下标 |
+| `err_owned_temporary_memLeak` | `memory leak because temporary variable is OWNED` | 临时变量内存泄漏 |
 | `err_ownership_memory_leak` | `memory leak of value: '%0'` | 内存泄漏 |
 | `err_ownership_memory_leak_field` | `field memory leak of value: '%0'` | 字段内存泄漏 |
 
@@ -73,11 +73,11 @@ description: "BiSheng C 编译告警清理。Use when users ask to fix BSC compi
 | `err_borrow_not_live_long` | `'%0' does not live long enough` | 生命周期不够长 |
 | `err_borrow_immut_borrow_when_mut_borrowed` | `cannot borrow '%0' as immutable because it is also borrowed as mutable` | 可变借用期间不能不可变借用 |
 | `err_borrow_mut_borrow_when_immut_borrowed` | `cannot borrow '%0' as mutable because it is also borrowed as immutable` | 不可变借用期间不能可变借用 |
-| `err_typecheck_borrow_func` | `no _Borrow qualified type found in the function parameters` | 返回 _Borrow 但参数没有 _Borrow |
-| `err_typecheck_borrow_subscript` | `subscript of _Borrow pointer is not allowed` | _Borrow 指针不支持下标 |
-| `err_owned_and_borrow_conflict` | `cannot combine '_Owned' and '_Borrow' qualifiers` | 不能同时使用 _Owned 和 _Borrow |
-| `err_borrow_on_borrow` | `_Borrow qualified type is not allowed` | 借用的借用不允许 |
-| `err_mut_expr_unmodifiable` | `the expression after '&_Mut' must be modifiable` | &_Mut 后的表达式必须可修改 |
+| `err_typecheck_borrow_func` | `no BORROW qualified type found in the function parameters` | 返回 BORROW 但参数没有 BORROW |
+| `err_typecheck_borrow_subscript` | `subscript of BORROW pointer is not allowed` | BORROW 指针不支持下标 |
+| `err_owned_and_borrow_conflict` | `cannot combine 'OWNED' and 'BORROW' qualifiers` | 不能同时使用 OWNED 和 BORROW |
+| `err_borrow_on_borrow` | `BORROW qualified type is not allowed` | 借用的借用不允许 |
+| `err_mut_expr_unmodifiable` | `the expression after '&MUT' must be modifiable` | &MUT 后的表达式必须可修改 |
 | `err_safe_mut` | `global or static variables are not allowed to be mutably borrowed within the safe zone` | 安全区内不能可变借用全局/静态变量 |
 
 ### safe-zone（安全区）→ bsc-safe-zone
@@ -87,7 +87,7 @@ description: "BiSheng C 编译告警清理。Use when users ask to fix BSC compi
 | `err_unsafe_cast` | `conversion from type %0 to %1 is forbidden in the safe zone` | 安全区禁止类型转换 |
 | `err_unsafe_implicit_cast` | `implicit conversion from type %0 to %1 is forbidden in the safe zone` | 安全区禁止隐式转换 |
 | `err_safe_zone_ptr_arithmetic` | `use of '++'/'--' on raw pointer not supported in safe zone` | 安全区禁止指针算术 |
-| `err_safe_function` | `is forbidden in the _Safe function` | _Safe 函数禁止的操作 |
+| `err_safe_function` | `is forbidden in the SAFE function` | SAFE 函数禁止的操作 |
 | `err_safe_global_var` | `defining mutable global variables is not allowed within the safe zone` | 安全区禁止定义可变全局变量 |
 | `err_safe_string_init_too_long` | `too-long initializer-string for char array is forbidden in safe zone` | 安全区禁止过长字符串初始化 |
 
@@ -140,8 +140,8 @@ python3 scripts/parse-warnings.py /tmp/build.log
 
 ```c
 // WRONG — cannot reassign `current` while borrows live through it
-Safe T* _Borrow walk(Root* _Borrow root, const Path* _Borrow p) {
-    T* _Borrow current = root;
+Safe T* BORROW walk(Root* BORROW root, const Path* BORROW p) {
+    T* BORROW current = root;
     for (size_t i = 0; i < p->length(); i++) {
         current = current->child(i);   // reassignment conflicts
     }
@@ -149,7 +149,7 @@ Safe T* _Borrow walk(Root* _Borrow root, const Path* _Borrow p) {
 }
 
 // CORRECT — tail recursion
-Safe static T* _Borrow walk_rec(T* _Borrow current, const Path* _Borrow p, size_t i) {
+Safe static T* BORROW walk_rec(T* BORROW current, const Path* BORROW p, size_t i) {
     if (i >= p->length()) { return current; }
     return walk_rec(current->child(i), p, i + 1);
 }
@@ -159,7 +159,7 @@ Safe static T* _Borrow walk_rec(T* _Borrow current, const Path* _Borrow p, size_
 
 ```c
 // Potentially awkward
-JSON_Object* _Borrow obj = val.get_object();
+JSON_Object* BORROW obj = val.get_object();
 obj->set_string(name, value);
 
 // CORRECT — chain calls
@@ -170,26 +170,26 @@ val.get_object()->set_string(name, value);
 
 ```c
 {
-    JSON_Object* _Borrow obj = val.get_object();
+    JSON_Object* BORROW obj = val.get_object();
     obj->set_string(name, value);
 }   // obj released here
-val.validate(&_Mut schema);   // now free to mut-borrow again
+val.validate(&MUT schema);   // now free to mut-borrow again
 ```
 
 ### 10.4 克隆数据而不是借用
 
 ```c
 // WRONG — key transitively extends parent's borrow
-const String* _Borrow key = parent->get_name(0);
+const String* BORROW key = parent->get_name(0);
 parent->set_value(key, ...);
 
 // CORRECT — clone data, drop borrow
 String key_owned;
 {
-    const String* _Borrow key = parent->get_name(0);
+    const String* BORROW key = parent->get_name(0);
     key_owned = clone_string(key);
 }
-parent->set_value(&_Const key_owned, ...);
+parent->set_value(&BSC_CONST key_owned, ...);
 ```
 
 ## 修复优先级
@@ -211,13 +211,13 @@ parent->set_value(&_Const key_owned, ...);
 ```c
 // 错误
 int x = 42;
-const int *_Borrow r = &_Const x;
+const int *BORROW r = &BSC_CONST x;
 // ... r 仍在使用 ...
 x = 10;  // error: cannot modify while borrowed
 
 // 修复：调整借用位置
 x = 10;
-const int *_Borrow r = &_Const x;
+const int *BORROW r = &BSC_CONST x;
 ```
 
 ### mutable-alias
@@ -226,14 +226,14 @@ const int *_Borrow r = &_Const x;
 
 ```c
 // 错误
-int *_Borrow r1 = &_Mut x;
-int *_Borrow r2 = &_Mut x;  // error
+int *BORROW r1 = &MUT x;
+int *BORROW r2 = &MUT x;  // error
 
 // 修复：合并或拆分
-int *_Borrow r1 = &_Mut x;
+int *BORROW r1 = &MUT x;
 // 使用完 r1
 {
-    int *_Borrow r2 = &_Mut x;
+    int *BORROW r2 = &MUT x;
     // 使用 r2
 }
 ```
@@ -244,10 +244,10 @@ int *_Borrow r1 = &_Mut x;
 
 ```c
 // 错误
-safe_free((void *_Owned)p);
+SAFE_FREE(p);
 printf("%d\n", *p);  // error
 
 // 修复：删除释放或调整位置
 printf("%d\n", *p);
-safe_free((void *_Owned)p);
+SAFE_FREE(p);
 ```

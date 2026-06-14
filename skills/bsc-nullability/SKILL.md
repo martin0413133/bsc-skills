@@ -1,6 +1,6 @@
 ---
 name: bsc-nullability
-description: "BiSheng C non-null pointers and nullability. When you need to understand _Nullable, _Nonnull, nullptr, null-safety checking, pointer nullability tracking, null check patterns, or -nullability-check compiler option, use this Skill."
+description: "BiSheng C non-null pointers and nullability. When you need to understand _Nullable, _Nonnull, VOS_NULL_PTR, null-safety checking, pointer nullability tracking, null check patterns, or -nullability-check compiler option, use this Skill."
 ---
 
 # BiSheng C Nullability Skill
@@ -9,29 +9,29 @@ description: "BiSheng C non-null pointers and nullability. When you need to unde
 
 BSC tracks pointer nullability at compile time. The compiler prevents dereferencing or accessing members through pointers that may be null.
 
-- `_Nonnull` — pointer guaranteed non-null (default for `_Owned` and `_Borrow`)
+- `_Nonnull` — pointer guaranteed non-null (default for `OWNED` and `BORROW`)
 - `_Nullable` — pointer may be null (default for raw pointers)
-- `nullptr` — null pointer literal (replaces `NULL` in safe zones)
+- `VOS_NULL_PTR` — null pointer literal (replaces `NULL` in safe zones)
 
 ## 2. Default Nullability
 
 | Pointer kind | Default | Override |
 |-------------|---------|----------|
 | Raw pointer (`int *`) | Nullable | `int *_Nonnull` |
-| `_Owned` pointer (`int *_Owned`) | Nonnull | `int *_Owned _Nullable` |
-| `_Borrow` pointer (`int *_Borrow`) | Nonnull | `int *_Borrow _Nullable` |
+| `OWNED` pointer (`int *OWNED`) | Nonnull | `int *OWNED _Nullable` |
+| `BORROW` pointer (`int *BORROW`) | Nonnull | `int *BORROW _Nullable` |
 
 ```c
 // Nullable pointers:
-int *_Nullable p1 = nullptr;
-int *_Borrow _Nullable p2 = nullptr;
-int *_Owned _Nullable p3 = nullptr;
-int *p4 = nullptr;                    // raw pointer is Nullable by default
+int *_Nullable p1 = VOS_NULL_PTR;
+int *BORROW _Nullable p2 = VOS_NULL_PTR;
+int *OWNED _Nullable p3 = VOS_NULL_PTR;
+int *p4 = VOS_NULL_PTR;                    // raw pointer is Nullable by default
 
 // Nonnull pointers:
 int *_Nonnull p5 = &a;
-int *_Borrow p6 = &_Mut a;           // _Borrow is Nonnull by default
-int *_Owned p7 = safe_malloc<int>(5); // _Owned is Nonnull by default
+int *BORROW p6 = &MUT a;           // BORROW is Nonnull by default
+int *OWNED p7 = SAFE_MEMALLOC(int); // OWNED is Nonnull by default
 ```
 
 ## 3. Trackable Pointers
@@ -42,20 +42,20 @@ The compiler can track nullability only for pointers that:
 3. Are **not** obtained through array subscript (`[]`)
 
 ```c
-_Safe void test(int *_Borrow _Nullable p, int *_Borrow _Nullable volatile vp) {
-    int *_Borrow _Nullable q = nullptr;
-    int *_Borrow _Nullable arr[2] = {nullptr, &_Mut local};
+SAFE void test(int *BORROW _Nullable p, int *BORROW _Nullable volatile vp) {
+    int *BORROW _Nullable q = VOS_NULL_PTR;
+    int *BORROW _Nullable arr[2] = {VOS_NULL_PTR, &MUT local};
 
-    if ((q = p) != nullptr) {
+    if ((q = p) != VOS_NULL_PTR) {
         *q = 1;  // ok: q is trackable lvalue
     }
-    if (identity(p) != nullptr) {
+    if (identity(p) != VOS_NULL_PTR) {
         *identity(p) = 3;  // error: function return is not lvalue
     }
-    if (vp != nullptr) {
+    if (vp != VOS_NULL_PTR) {
         *vp = 4;  // error: volatile pointer not tracked
     }
-    if (arr[1] != nullptr) {
+    if (arr[1] != VOS_NULL_PTR) {
         *arr[1] = 5;  // error: array subscript not tracked
     }
 }
@@ -68,12 +68,12 @@ a **fresh local variable** (which is trackable by virtue of being a plain lvalue
 then null-check and dereference the local:
 
 ```c
-_Safe void use_untrackable(int *_Borrow _Nullable p, int *_Borrow _Nullable arr[]) {
-    int *_Borrow _Nullable t1 = identity(p);  // trackable temp
-    if (t1 != nullptr) { *t1 = 3; }           // ok
+SAFE void use_untrackable(int *BORROW _Nullable p, int *BORROW _Nullable arr[]) {
+    int *BORROW _Nullable t1 = identity(p);  // trackable temp
+    if (t1 != VOS_NULL_PTR) { *t1 = 3; }           // ok
 
-    int *_Borrow _Nullable t3 = arr[1];       // trackable temp
-    if (t3 != nullptr) { *t3 = 5; }           // ok
+    int *BORROW _Nullable t3 = arr[1];       // trackable temp
+    if (t3 != VOS_NULL_PTR) { *t3 = 5; }           // ok
 }
 ```
 
@@ -83,13 +83,13 @@ nullable pointer.
 
 ## 4. Nullability State Changes
 
-For **Nonnull-marked** pointers: state is always Nonnull. If null-checked, the null branch treats it as null (useful for `_Owned` leak prevention):
+For **Nonnull-marked** pointers: state is always Nonnull. If null-checked, the null branch treats it as null (useful for `OWNED` leak prevention):
 
 ```c
-_Safe int test(void) {
-    int *_Owned a = safe_malloc<int>(1);  // Nonnull
-    if (a != nullptr) {
-        safe_free((void *_Owned)a);
+SAFE int test(void) {
+    int *OWNED a = SAFE_MEMALLOC(int);  // Nonnull
+    if (a != VOS_NULL_PTR) {
+        SAFE_FREE(a);
         return 1;
     }
     return 0;  // ok: no leak error (a treated as null in this branch)
@@ -101,22 +101,22 @@ For **Nullable-marked** pointers, state changes via:
 2. **Null check in control flow** → Nonnull in the non-null branch
 
 ```c
-_Safe void test(void) {
-    int *_Borrow _Nullable p1 = nullptr;    // Nullable
+SAFE void test(void) {
+    int *BORROW _Nullable p1 = VOS_NULL_PTR;    // Nullable
     *p1 = 10;                                // error!
 
     int local = 10;
-    p1 = &_Mut local;                        // → Nonnull (non-null assignment)
+    p1 = &MUT local;                        // → Nonnull (non-null assignment)
     *p1 = 20;                                // ok
 
-    p1 = foo(&_Mut local);                   // → Nullable (foo returns _Nullable)
+    p1 = foo(&MUT local);                   // → Nullable (foo returns _Nullable)
     *p1 = 20;                                // error!
 
-    p1 = bar(&_Mut local);                   // → Nonnull (bar returns Nonnull)
+    p1 = bar(&MUT local);                   // → Nonnull (bar returns Nonnull)
     *p1 = 20;                                // ok
 
-    int *_Borrow _Nullable p2 = foo(&_Mut local);
-    if (p2 != nullptr)
+    int *BORROW _Nullable p2 = foo(&MUT local);
+    if (p2 != VOS_NULL_PTR)
         *p2 = 10;  // ok: Nonnull in true branch
     else
         *p2 = 20;  // error: Nullable in else branch
@@ -129,14 +129,14 @@ In conditions of `if`/`while`/ternary, these patterns constitute null checks:
 
 1. **Direct pointer**: `if (p)` / `while (s.p)`
 2. **Logical operators**: `if (!p)` / `if (p && q)` / `if (p || q)`
-3. **Explicit comparison**: `if (p != nullptr)` / `if (nullptr == p)`
-4. **With assignment**: `if ((q = p) != nullptr)` — only checks `q`
-5. **In comma expression**: `if ((x, p != nullptr))` — only checks last
+3. **Explicit comparison**: `if (p != VOS_NULL_PTR)` / `if (VOS_NULL_PTR == p)`
+4. **With assignment**: `if ((q = p) != VOS_NULL_PTR)` — only checks `q`
+5. **In comma expression**: `if ((x, p != VOS_NULL_PTR))` — only checks last
 6. **Parentheses**: any of above can be nested in parens
 
 State updates:
-- `if (e)` / `if (e != nullptr)`: `e` is Nonnull in true branch
-- `if (!e)` / `if (e == nullptr)`: `e` is Nonnull in false/else branch
+- `if (e)` / `if (e != VOS_NULL_PTR)`: `e` is Nonnull in true branch
+- `if (!e)` / `if (e == VOS_NULL_PTR)`: `e` is Nonnull in false/else branch
 - `if (p && q)`: both Nonnull in true branch
 - `if (!p || !q)`: both Nonnull in else branch
 
@@ -144,16 +144,16 @@ State updates:
 
 ```c
 // Cannot assign nullable value to Nonnull pointer:
-int *_Borrow p1 = nullptr;          // error in safe zone
-int *_Borrow p2 = foo(&_Mut local); // error if foo returns _Nullable
+int *BORROW p1 = VOS_NULL_PTR;          // error in safe zone
+int *BORROW p2 = foo(&MUT local); // error if foo returns _Nullable
 
 // Cannot pass nullable argument to Nonnull parameter:
-_Safe void bar(int *_Borrow p) {}
+SAFE void bar(int *BORROW p) {}
 bar(nullable_ptr);  // error
 
 // Cannot return nullable from Nonnull return type:
-_Safe int *_Borrow return_nonnull(int *_Borrow p) {
-    int *_Borrow _Nullable q = nullptr;
+SAFE int *BORROW return_nonnull(int *BORROW p) {
+    int *BORROW _Nullable q = VOS_NULL_PTR;
     return q;  // error
 }
 ```
@@ -161,18 +161,18 @@ _Safe int *_Borrow return_nonnull(int *_Borrow p) {
 ### Raw `const char*` parameters and C-string return types
 
 Raw pointer parameters default to `_Nullable`. Subscripting or dereferencing a nullable
-pointer in a `_Safe` function is a compile error:
+pointer in a `SAFE` function is a compile error:
 
 ```c
 // ERROR — s is _Nullable by default; s[i] is a null-unsafe deref
-_Safe size_t my_strlen(const char* s) {
+SAFE size_t my_strlen(const char* s) {
     size_t n = 0;
     while (s[n]) { n++; }  // error: nullable pointer cannot be dereferenced
     return n;
 }
 
 // CORRECT — declare _Nonnull; caller guarantees non-null at the call site
-_Safe size_t my_strlen(const char* _Nonnull s) {
+SAFE size_t my_strlen(const char* _Nonnull s) {
     size_t n = 0;
     while (s[n]) { n++; }  // ok
     return n;
@@ -187,10 +187,10 @@ The same problem appears in the **return position** when a nullable return feeds
 const char* mime_for_ext(const char* _Nonnull ext);
 
 // Parameter is _Nonnull
-_Safe Response make_response(String body, const char* _Nonnull ct);
+SAFE Response make_response(String body, const char* _Nonnull ct);
 
 // ERROR — "cannot pass nullable pointer argument to nonnull parameter"
-_Safe Response f(const char* _Nonnull path) {
+SAFE Response f(const char* _Nonnull path) {
     return make_response(body, mime_for_ext(path));
 }
 
@@ -198,7 +198,7 @@ _Safe Response f(const char* _Nonnull path) {
 const char* _Nonnull mime_for_ext(const char* _Nonnull ext);
 ```
 
-**Practical rule**: any `_Safe` function that subscripts a `const char*` parameter must
+**Practical rule**: any `SAFE` function that subscripts a `const char*` parameter must
 declare it `const char* _Nonnull`. Any function whose return value is passed
 unconditionally to a `_Nonnull` parameter should declare its return `const char* _Nonnull`
 — provided it truly never returns null.
@@ -209,9 +209,9 @@ With `-nullability-check=all`, casting Nullable to Nonnull in non-safe zones is 
 
 ```c
 void foo() {
-    int *p1 = nullptr;
+    int *p1 = VOS_NULL_PTR;
     int *p2 = (int *_Nonnull)p1;   // error: nullable to nonnull cast
-    int *_Owned p3 = (int *_Owned)p1; // error
+    int *OWNED p3 = (int *OWNED)p1; // error
 }
 ```
 
@@ -219,10 +219,10 @@ After a null check, casting is allowed:
 
 ```c
 void foo() {
-    int *p1 = nullptr;
-    if (p1 != nullptr) {
+    int *p1 = VOS_NULL_PTR;
+    if (p1 != VOS_NULL_PTR) {
         int *_Nonnull p2 = (int *_Nonnull)p1;  // ok
-        int *_Owned p3 = (int *_Owned)p1;       // ok
+        int *OWNED p3 = (int *OWNED)p1;       // ok
     }
 }
 ```
@@ -230,23 +230,23 @@ void foo() {
 ## 8. Struct Members
 
 ```c
-struct Data { int *_Borrow _Nullable value; };
+struct Data { int *BORROW _Nullable value; };
 
-_Safe void test(void) {
+SAFE void test(void) {
     int local = 10;
     // Init list: nullability inferred from initializer
-    struct Data data1 = {.value = bar(&_Mut local)};  // Nonnull
+    struct Data data1 = {.value = bar(&MUT local)};  // Nonnull
     *data1.value = 10;  // ok
 
     // Non-init-list: defaults to Nullable
-    struct Data data2 = init_data(&_Mut local);  // Nullable
+    struct Data data2 = init_data(&MUT local);  // Nullable
     *data2.value = 10;  // error
 
     // Fix: reassign or null-check
-    data2.value = bar(&_Mut local);  // → Nonnull
+    data2.value = bar(&MUT local);  // → Nonnull
     *data2.value = 10;               // ok
 
-    if (data3.value != nullptr)
+    if (data3.value != VOS_NULL_PTR)
         *data3.value = 10;           // ok
 }
 ```
@@ -257,10 +257,10 @@ _Safe void test(void) {
 
 | Mode | Behavior |
 |------|----------|
-| `safeonly` (default) | Only check in `_Safe` zones |
+| `safeonly` (default) | Only check in `SAFE` zones |
 | `all` | Check in all code (safe and non-safe) |
 
 Without the option, behavior is equivalent to `-nullability-check=safeonly`.
 
-> For borrowing and `_Borrow _Nullable`, see `bsc-borrowing` Skill
+> For borrowing and `BORROW _Nullable`, see `bsc-borrowing` Skill
 > For safe zones, see `bsc-safe-zone` Skill

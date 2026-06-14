@@ -1,6 +1,6 @@
 ---
 name: bsc-type-cast
-description: "BSC 类型转换规则。Use when users ask about type conversion between _Owned/_Borrow/raw pointers, need to cast between different pointer types, or encounter type mismatch errors in BSC migration."
+description: "BSC 类型转换规则。Use when users ask about type conversion between OWNED/BORROW/raw pointers, need to cast between different pointer types, or encounter type mismatch errors in BSC migration."
 ---
 
 # BSC 类型转换规则
@@ -19,8 +19,8 @@ description: "BSC 类型转换规则。Use when users ask about type conversion 
 | `BORROW_ARRAY` → `OWNED_ARRAY` | 直接赋值 | ❌ |
 | 裸指针 → `OWNED` | `TO_OWNED(p)` | ✅ |
 | `OWNED` → 裸指针 | `FROM_OWNED(p)` | ✅ |
-| 裸指针 → `BORROW` | `TO_BORROW(T, p)` | ✅ |
-| `BORROW` → 裸指针 | `FROM_BORROW(T, p)` | ✅ |
+| 裸指针 → `BORROW` | `GET_BORROW_FROM_PTR(T, p)` | ✅ |
+| `BORROW` → 裸指针 | `UNSAFE { raw = (T *)b; }` + 注释 | ⚠️ 无宏，须审计 |
 | 裸指针 → `OWNED_ARRAY` | `TO_OWNED_ARR(p)` | ✅ |
 | `OWNED_ARRAY` → 裸指针 | `FROM_OWNED_ARR(p)` | ✅ |
 
@@ -35,7 +35,7 @@ int *BORROW b = o;  // ✅ 隐式转换
 // o 仍然拥有所有权
 ```
 
-**规则：** `_Owned` 可以隐式转换为 `_Borrow`，因为借用不转移所有权。
+**规则：** `OWNED` 可以隐式转换为 `BORROW`，因为借用不转移所有权。
 
 ### 2. BORROW → OWNED（禁止）
 
@@ -44,7 +44,7 @@ int *BORROW b = ...;
 int *OWNED o = b;  // ❌ 编译错误
 ```
 
-**规则：** `_Borrow` 不能转换为 `_Owned`，因为借用不拥有所有权，不能转移。
+**规则：** `BORROW` 不能转换为 `OWNED`，因为借用不拥有所有权，不能转移。
 
 ### 3. OWNED_ARRAY → BORROW_ARRAY
 
@@ -85,14 +85,35 @@ int *raw = FROM_OWNED(o);  // ✅
 ```c
 // 裸指针 → BORROW
 int *raw = ...;
-int *BORROW b = TO_BORROW(int, raw);  // ✅
+int *BORROW b = GET_BORROW_FROM_PTR(int, raw);  // ✅ 宏展开为 _Unsafe((int *_Borrow)raw)
 
-// BORROW → 裸指针
+// BORROW → 裸指针：无宏，必须 UNSAFE + 注释
 int *BORROW b = ...;
-int *raw = FROM_BORROW(int, b);  // ✅
+int *raw;
+UNSAFE { raw = (int *)b; }  // UNSAFE: <原因，例如：传 legacy C API，调用方保证 b 生命周期>
 ```
 
-**规则：** 必须使用 `TO_BORROW` / `FROM_BORROW` 宏。
+**规则（实测 G 节）：**
+- 裸 → `BORROW`：必须用 `GET_BORROW_FROM_PTR` 宏 = `_Unsafe((T *_Borrow)(p))`。
+  以下写法**全部失败**：
+  - `(T *)raw` 直接传给 `_Borrow` 参数 → `conversion ... forbidden in safe zone`（G1/G2）
+  - `(T *_Borrow)raw` 不加 `_Unsafe` 包裹 → 同上（G3）
+  - `_Unsafe((T *)raw)` —— cast 没到 `_Borrow`，外层 _Unsafe 没用 → 同上（G4）
+  - `_Unsafe { int *_Borrow b = (T *)raw; }` —— 块内仍要显式 `(T *_Borrow)` cast（G6）
+  - `&_Const *raw` 想在 SAFE 区"现场取借用" → `'*' operator is forbidden in the safe zone`（G8）
+  
+  **唯一两种合法形式**：
+  ```c
+  // 表达式形式（推荐，紧凑）：
+  take(_Unsafe((T *_Borrow)raw));
+  
+  // 块形式（cast 也必须显式 _Borrow）：
+  _Unsafe {
+      T *_Borrow b = (T *_Borrow)raw;
+      take(b);
+  }
+  ```
+- `BORROW` → 裸：**没有 `FROM_BORROW`**。必须显式 `UNSAFE { (T *)b }` 并写注释——强制审计每一处剥离借用的位置
 
 ### 7. 裸指针 ↔ OWNED_ARRAY
 
@@ -114,7 +135,7 @@ int *raw = FROM_OWNED_ARR(arr);  // ✅
 
 ```c
 // 错误
-int *OWNED o = (int *_Owned)raw;
+int *OWNED o = (int *OWNED)raw;
 int *raw = (int *)o;
 
 // 正确

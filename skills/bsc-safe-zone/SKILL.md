@@ -1,28 +1,28 @@
 ---
 name: bsc-safe-zone
-description: "BiSheng C safe zones. When you need to understand _Safe functions, _Safe blocks, _Unsafe escape blocks, safe zone restrictions (initialization, pointers, type casts, enum/float conversions, ++/-- semantics), or mixed safe/unsafe patterns, use this Skill."
+description: "BiSheng C safe zones. When you need to understand SAFE functions, SAFE blocks, UNSAFE escape blocks, safe zone restrictions (initialization, pointers, type casts, enum/float conversions, ++/-- semantics), or mixed safe/unsafe patterns, use this Skill."
 ---
 
 # BiSheng C Safe Zones Skill
 
-## A Function With `_Unsafe { ... }` Inside Is STILL `_Safe`
+## A Function With `UNSAFE { ... }` Inside Is STILL `SAFE`
 
-`_Safe` and `_Unsafe { ... }` are not in conflict; the whole point of an
-`_Unsafe` block is to give the function a local escape. Do not demote a
-function from `_Safe` to `_Unsafe` because its body needs one or two
-escape lines. `_Unsafe` is contagious — making the function `_Unsafe`
-forces every caller to also be `_Unsafe`.
+`SAFE` and `UNSAFE { ... }` are not in conflict; the whole point of an
+`UNSAFE` block is to give the function a local escape. Do not demote a
+function from `SAFE` to `UNSAFE` because its body needs one or two
+escape lines. `UNSAFE` is contagious — making the function `UNSAFE`
+forces every caller to also be `UNSAFE`.
 
-## `_Unsafe` Blocks Must Be Minimal
+## `UNSAFE` Blocks Must Be Minimal
 
 Wrap only the statements that genuinely require the escape, and nothing
-else. Re-check each line you put inside `_Unsafe { ... }`: if it would
-compile fine in `_Safe`, move it out.
+else. Re-check each line you put inside `UNSAFE { ... }`: if it would
+compile fine in `SAFE`, move it out.
 
 ```c
-// BAD — bloated _Unsafe block, only the assignment needs the escape
-_Safe void f(uint8_t *buf, size_t i, uint8_t v) {
-    _Unsafe {
+// BAD — bloated UNSAFE block, only the assignment needs the escape
+SAFE void f(uint8_t *buf, size_t i, uint8_t v) {
+    UNSAFE {
         if (i >= cap) return;
         validate(v);
         buf[i] = v;
@@ -30,133 +30,139 @@ _Safe void f(uint8_t *buf, size_t i, uint8_t v) {
     }
 }
 
-// GOOD — only the raw subscript is _Unsafe
-_Safe void f(uint8_t *buf, size_t i, uint8_t v) {
+// GOOD — only the raw subscript is UNSAFE
+SAFE void f(uint8_t *buf, size_t i, uint8_t v) {
     if (i >= cap) return;
     validate(v);
-    _Unsafe buf[i] = v;
+    UNSAFE buf[i] = v;
     log("wrote byte");
 }
 ```
 
-`_Unsafe stmt;` (single statement, no braces) is often the right shape.
+`UNSAFE stmt;` (single statement, no braces) is often the right shape.
 
 ## 1. Overview
 
-Designate code regions where the compiler enforces memory safety. Default context is `_Unsafe` (standard C compatibility). Use `_Safe` to opt in to strict checking.
+Designate code regions where the compiler enforces memory safety. Default context is `UNSAFE` (standard C compatibility). Use `SAFE` to opt in to strict checking.
 
 ## 2. Syntax
 
-`_Safe` / `_Unsafe` can modify: function declarations, function definitions, function signatures, function pointers, statements, and parenthesized expressions.
+`SAFE` / `UNSAFE` can modify: function declarations, function definitions, function signatures, function pointers, statements, and parenthesized expressions.
 
 ```c
-_Safe int add(int a, int b) { return a + b; }  // safe function
+SAFE int add(int a, int b) { return a + b; }  // safe function
 
 void example(void) {
-    _Safe { int x = 10; }         // safe block
-    _Safe int y = 1;              // safe statement
+    SAFE { int x = 10; }         // safe block
+    SAFE int y = 1;              // safe statement
 }
 
-_Safe void process(const int *_Borrow v) {
-    _Unsafe { printf("%d\n", *v); }  // unsafe escape (printf is variadic)
-    _Unsafe int c = 1;               // unsafe statement
-    char d = _Unsafe((char)c);       // unsafe expression
+SAFE void process(const int *BORROW v) {
+    UNSAFE { printf("%d\n", *v); }  // unsafe escape (printf is variadic)
+    UNSAFE int c = 1;               // unsafe statement
+    char d = UNSAFE((char)c);       // unsafe expression
 }
 ```
 
-Cannot use `_Safe`/`_Unsafe` on: global variables, type declarations outside functions, or `typedef` (except function pointer typedefs).
+Cannot use `SAFE`/`UNSAFE` on: global variables, type declarations outside functions, or `typedef` (except function pointer typedefs).
 
 ## 3. Restrictions (compiler-enforced)
 
-In `_Safe` zones:
+In `SAFE` zones:
 
 ### Pointer operations
-- **No `&` address-of** — use `&_Const` or `&_Mut` to take borrows. Exception: taking the address of a function is allowed.
-- **No raw pointer dereference** (`*rawptr`, `rawptr->field`) — `_Owned` and `_Borrow` pointer dereference is OK
-- **No pointer category casts** — no casting between `_Owned`/`_Borrow`/raw pointers, no pointer-to-integer or integer-to-pointer casts. Exception: `T *_Owned` can be explicitly cast to `void *_Owned`.
+- **No `&` address-of** — use `&BSC_CONST` or `&MUT` to take borrows. Exception: taking the address of a function is allowed.
+- **No raw pointer dereference** (`*rawptr`, `rawptr->field`) — `OWNED` and `BORROW` pointer dereference is OK
+- **No pointer category casts** — no casting between `OWNED`/`BORROW`/raw pointers, no pointer-to-integer or integer-to-pointer casts. Exception: `T *OWNED` can be explicitly cast to `void *OWNED`.
 - **No casts between pointers of different pointed-to types**
-- **`nullptr` required** — `NULL` is forbidden in safe zones; use `nullptr` to initialize or compare pointers
+- **`VOS_NULL_PTR` required** — `NULL` is forbidden in safe zones; use `VOS_NULL_PTR` to initialize or compare pointers
 
 #### Pointer conversion matrix
 
-| Conversion | In `_Safe` | In `_Unsafe` |
+| Conversion | In `SAFE` | In `UNSAFE` |
 |---|---|---|
-| `T *_Borrow` → `void *_Borrow` (T is trivial data: no pointers, not `_Owned struct`) | **OK** (implicit) | OK |
-| `T *_Borrow` → `void *_Borrow` (T has pointer fields / is `_Owned struct`) | **Forbidden** (even with explicit cast) | Forbidden |
-| `void *_Borrow` → `T *_Borrow` | **Forbidden** — explicit cast required, must be in `_Unsafe` | OK (explicit cast) |
-| `T *_Borrow _ArrayElem` → `T *_Borrow` | OK (implicit) | OK |
-| `T *_Borrow` → `T *_Borrow _ArrayElem` | Forbidden | Forbidden |
-| `T *_Borrow` → raw `T *` | **Forbidden everywhere** | Forbidden everywhere |
-| `T *_Owned` → `void *_Owned` | OK (explicit cast) | OK |
-| `void *_Owned` → `T *_Owned` | Forbidden in `_Safe`; in `_Unsafe`, allowed but the resulting struct's inner `_Owned` members do NOT own anything | OK (explicit cast, same caveat) |
-| `T *_Owned` ↔ `T *_Owned _ArrayElem` (C cast) | Forbidden — these are distinct categories; use `safe_malloc_array`/`__take_array_from_raw` | Forbidden |
-| `T *_Owned` → raw `T *` | Forbidden — use `__move_to_raw` | Forbidden — use `__move_to_raw` |
-| `T *_Owned _ArrayElem` → raw `T *` | Forbidden — use `__move_array_to_raw` | Forbidden — use `__move_array_to_raw` |
-| `fn(A *_Borrow)` → `fn(B *_Borrow)` (fn-ptr cast) | Forbidden in heterogeneous `_Safe`/`_Unsafe` declarations — use trampoline pattern | Forbidden in heterogeneous declarations — use trampoline pattern |
+| `T *BORROW` → `void *BORROW` (T is trivial data: no pointer fields, no `OWNED` fields) | **OK** (implicit) | OK |
+| `T *BORROW` → `void *BORROW` (T has pointer fields or `OWNED` fields) | **Forbidden** (even with explicit cast) | Forbidden |
+| `void *BORROW` → `T *BORROW` | **Forbidden** — explicit cast required, must be in `UNSAFE` | OK (explicit cast) |
+| `T *BORROW _ArrayElem` → `T *BORROW` | OK (implicit) | OK |
+| `T *BORROW` → `T *BORROW _ArrayElem` | Forbidden | Forbidden |
+| `T *BORROW` → raw `T *` | **Forbidden everywhere** | Forbidden everywhere |
+| `T *OWNED` → `void *OWNED` | OK (explicit cast) | OK |
+| `void *OWNED` → `T *OWNED` | Forbidden in `SAFE`; in `UNSAFE`, allowed but the resulting struct's inner `OWNED` members do NOT own anything | OK (explicit cast, same caveat) |
+| `T *OWNED` ↔ `T *OWNED _ArrayElem` (C cast) | Forbidden — these are distinct categories; use `SAFE_MEMALLOC_ARR(T, n)` / `TO_OWNED_ARR(T, p)` | Forbidden |
+| `T *OWNED` → raw `T *` | Forbidden — use `__move_to_raw` | Forbidden — use `__move_to_raw` |
+| `T *OWNED _ArrayElem` → raw `T *` | Forbidden — use `__move_array_to_raw` | Forbidden — use `__move_array_to_raw` |
+| `fn(A *BORROW)` → `fn(B *BORROW)` (fn-ptr cast) | Forbidden in heterogeneous `SAFE`/`UNSAFE` declarations — use trampoline pattern | Forbidden in heterogeneous declarations — use trampoline pattern |
 
-**The void-borrow two-step cast** is the canonical pattern for casting between unrelated struct pointer types inside a `_Safe` function (e.g. vtable trampolines):
+**The void-borrow two-step cast** is the canonical pattern for casting between unrelated struct pointer types inside a `SAFE` function (e.g. vtable trampolines):
 
 ```c
-/* Goal: cast public_t *_Borrow → private_t *_Borrow */
-private_t *_Borrow _Nonnull this = _Unsafe(
-    (private_t *_Borrow _Nonnull)(void *_Borrow _Nonnull)self);
+/* Goal: cast public_t *BORROW → private_t *BORROW */
+private_t *BORROW _Nonnull this = UNSAFE(
+    (private_t *BORROW _Nonnull)(void *BORROW _Nonnull)self);
 ```
 
-- Step 1: `public_t *_Borrow → void *_Borrow` — implicit, allowed in `_Safe`.
-- Step 2: `void *_Borrow → private_t *_Borrow` — explicit cast, wrapped in `_Unsafe(expr)`.
-- Direct `public_t *_Borrow → private_t *_Borrow` is **forbidden** (different pointed-to types).
+- Step 1: `public_t *BORROW → void *BORROW` — implicit, allowed in `SAFE`.
+- Step 2: `void *BORROW → private_t *BORROW` — explicit cast, wrapped in `UNSAFE(expr)`.
+- Direct `public_t *BORROW → private_t *BORROW` is **forbidden** (different pointed-to types).
 
 ### Array decay to borrow pointers
-In assignment, argument passing, and return, an array `T[N]` can decay directly to a borrow pointer instead of a raw pointer when the target type is one of `T *_Borrow _ArrayElem`, `T *_Borrow`, `void *_Borrow`, or `void *_Borrow _ArrayElem`. The two `void *` forms require `T` to satisfy `is_trivial_data` **inside a safe zone** (else it's an error). Any other target makes the array decay to raw `T *` as in C. Decaying to a borrow counts as borrowing the first element, so the usual borrow-check rules apply. See `bsc-borrowing` §12.
+In assignment, argument passing, and return, an array `T[N]` can decay directly to a borrow pointer instead of a raw pointer when the target type is one of `T *BORROW _ArrayElem`, `T *BORROW`, `void *BORROW`, or `void *BORROW _ArrayElem`. The two `void *` forms require `T` to satisfy `is_trivial_data` **inside a safe zone** (else it's an error). Any other target makes the array decay to raw `T *` as in C. Decaying to a borrow counts as borrowing the first element, so the usual borrow-check rules apply. See `bsc-borrowing` §12.
 
 ### Raw pointer params/returns are allowed in signatures
-A `_Safe` function **may** have raw pointer params/returns, and may have structs with pointer members or union types as params/returns. The restrictions apply to *operations on* pointers inside the safe zone, not their presence in signatures.
+A `SAFE` function **may** have raw pointer params/returns, and may have structs with pointer members or union types as params/returns. The restrictions apply to *operations on* pointers inside the safe zone, not their presence in signatures.
 
 ### Initialization rules
-- **Pointer types** (raw, `_Owned`, `_Borrow`, function pointers) **must** be initialized (use `nullptr` if needed)
+- **Pointer types** (raw, `OWNED`, `BORROW`, function pointers) **must** be initialized (use `VOS_NULL_PTR` if needed)
 - **Structs/unions containing pointer fields** must be initialized with **complete** initializer lists (no partial init)
 - **Basic types** (`int`, `float`, `char`, `_Bool`) and structs/unions **without** pointer fields **may** be left uninitialized or partially initialized
 
 ```c
-_Safe {
+SAFE {
     int a;                            // ok: basic type
     int *p;                           // error: pointer must be initialized
-    int *p1 = nullptr;                // ok
-    struct HasPtr hp = {nullptr, 0};  // ok: complete init
+    int *p1 = VOS_NULL_PTR;                // ok
+    struct HasPtr hp = {VOS_NULL_PTR, 0};  // ok: complete init
     struct HasPtr hp2 = {0};          // error: partial init (has pointer field)
 }
 ```
 
-#### `_Owned struct` must use aggregate designated init — never a bare declarator
+#### Structs containing `OWNED` fields must use aggregate designated init — never a bare declarator
 
-An `_Owned struct` always contains `_Owned` fields (directly or through `String`/`Vec`
-members). A bare declarator is always rejected in a safe zone:
+A struct that contains any `OWNED` field (directly or indirectly) must have all
+`OWNED` sub-fields move-initialized at declaration. A bare declarator is rejected
+in a safe zone:
 
 ```c
-// ERROR — "uninitialized declarator is forbidden in the safe zone"
-Request r;
+struct config {
+    char *OWNED name;
+    char *OWNED path;
+    int ok;
+};
 
-// CORRECT — all fields provided via aggregate designated init
-Request r = {
-    .method  = String::new(),
-    .path    = String::new(),
-    .headers = Vec<Header>::new(),
-    .body    = String::new(),
-    .ok      = 0
+// ERROR — "uninitialized declarator is forbidden in the safe zone"
+struct config c;
+
+// CORRECT — all OWNED fields provided via aggregate designated init
+struct config c = {
+    .name = SAFE_MEMALLOC(char),
+    .path = SAFE_MEMALLOC(char),
+    .ok   = 0
 };
 ```
 
-All `_Owned` sub-fields must be move-initialized inside the brace list. You cannot
-construct the struct first and assign fields afterward — see the rule immediately below.
+You cannot construct the struct first and assign `OWNED` fields afterward — see
+the rule immediately below.
 
-#### Cannot reassign an `_Owned` struct field after construction; use `safe_swap` instead
+#### Cannot reassign an `OWNED` field after construction; use `SAFE_SWAP_PTR` instead
 
-After an `_Owned struct` is initialized, assigning to an `_Owned` field is rejected:
+After a struct's `OWNED` fields are initialized, assigning to an `OWNED` field
+directly is rejected:
 
 ```c
-Config c = { .name = String::new(), ... };
-String newname = build_name();
-c.name = newname;   // ERROR — "assign to part of _Owned value"
+struct config c = { .name = SAFE_MEMALLOC(char), .path = SAFE_MEMALLOC(char), .ok = 0 };
+char *OWNED newname = build_name();
+c.name = newname;   // ERROR — "assign to part of OWNED value"
 ```
 
 Two legal alternatives:
@@ -164,26 +170,27 @@ Two legal alternatives:
 **A — move at construction** (preferred when the value is known before the struct is built):
 
 ```c
-String name = build_name();
-Config c = { .name = name, ... };  // `name` is moved in; `name` is dead afterward
+char *OWNED name = build_name();
+struct config c = { .name = name, .path = SAFE_MEMALLOC(char), .ok = 0 };
+// `name` is moved in; `name` is dead afterward
 ```
 
-**B — `safe_swap` for post-construction replacement** (from `bishengc_safety.hbs`):
+**B — `SAFE_SWAP_PTR` for post-construction replacement** (from `common/bsc_compat.h`):
 
 ```c
-String newname = build_name();
-safe_swap(&_Mut c.name, &_Mut newname);
-// swaps in place; old value lands in `newname` and destructs at scope end
+char *OWNED newname = build_name();
+SAFE_SWAP_PTR(c.name, newname);
+// swaps in place; old value lands in `newname` and is freed at scope end
 ```
 
-`safe_swap<T>(T* _Borrow left, T* _Borrow right)` exchanges two owned values without a
-direct assignment statement, which the safe-zone rules permit.
+`SAFE_SWAP_PTR(left, right)` exchanges two owned pointers without a direct
+assignment statement, which the safe-zone rules permit.
 
 ### Increment/decrement (`++`/`--`)
 `++` and `--` are **allowed**, but their result type is `void`. You can use them as standalone statements, but you cannot use the expression's value.
 
 ```c
-_Safe void foo(void) {
+SAFE void foo(void) {
     int a = 0;
     a++;                // ok: side-effect only
     int x = a++;        // error: result is void
@@ -201,89 +208,88 @@ _Safe void foo(void) {
 - **`if`/`while`/`do-while`/`for` conditions**: any arithmetic **or pointer** type is allowed (as in C). Using a value as a condition is **not** counted as an implicit conversion to `_Bool`, so a condition never triggers a narrowing-conversion error
 
 ### Union rules
-- **No union member access of any kind** in a safe zone — not via `.`, and not via `->` through a raw, `_Owned`, or `_Borrow` pointer — for either read or write. **Taking a borrow of a union member** (`&_Mut u.x` / `&_Const u.x`) is also forbidden.
-- What **is** allowed: declaring/defining union variables, and holding raw or safe (`_Owned`/`_Borrow`) pointers *to* a union — you just can't reach through to a member. Member access works inside an `_Unsafe {}` escape.
+- **No union member access of any kind** in a safe zone — not via `.`, and not via `->` through a raw, `OWNED`, or `BORROW` pointer — for either read or write. **Taking a borrow of a union member** (`&MUT u.x` / `&BSC_CONST u.x`) is also forbidden.
+- What **is** allowed: declaring/defining union variables, and holding raw or safe (`OWNED`/`BORROW`) pointers *to* a union — you just can't reach through to a member. Member access works inside an `UNSAFE {}` escape.
 
 ### Other restrictions
 - **String-literal array init**: a `char` array initialized from a string literal must be at least as long as the literal **including** the trailing `\0` — `char a[3] = "abc";` is an error (needs 4), `char a[4] = "abc";` is ok
 - **Array subscript/deref is allowed**: although raw-pointer deref is forbidden, indexing or dereferencing an **array** lvalue (`arr[i]`, `*arr`) is fine — the compiler treats it as a direct array operation, not as deref of the decayed raw pointer
 - **No inline assembly**
-- **No calling unsafe functions** — must wrap in `_Unsafe {}`
-- **Empty params require `void`**: `_Safe void f(void)` — not `_Safe void f()`
+- **No calling unsafe functions** — must wrap in `UNSAFE {}`
+- **Empty params require `void`**: `SAFE void f(void)` — not `SAFE void f()`
 - **No variadic params** — unless the function has `__attribute__((format(...)))`:
   ```c
-  _Safe int foo(int a, ...);  // error
+  SAFE int foo(int a, ...);  // error
   __attribute__((format(printf, 1, 2)))
-  _Safe int bar(const char *fmt, ...);  // ok (but va_start/va_arg/va_end still forbidden inside the body)
+  SAFE int bar(const char *fmt, ...);  // ok (but va_start/va_arg/va_end still forbidden inside the body)
   ```
 - **Switch**: `case`/`default` only in first-level block after `switch`; no variable declarations in that first-level block
 
-## 4. Trait and Generic Safety Rules
+## 4. Generic Safety Rules
 
-- `_Trait` functions declared `_Safe` require implementation functions to also be `_Safe`; if trait function is not `_Safe`, implementation can be `_Safe` (compiler warns)
-- `_Safe` generic functions: all instantiations are checked for safety
-- Member functions can also be `_Safe`/`_Unsafe` modified with same rules as global functions
+- Traits and generics are not used in this migration; the `SAFE`/`UNSAFE` rules below cover plain functions only
+- All `SAFE` function declarations and definitions for the same function must agree on safety level (see §5 for mixed-mode rules)
 
-## 5. Mixed-Mode Declarations (_Safe/_Unsafe overloading)
+## 5. Mixed-Mode Declarations (SAFE/UNSAFE overloading)
 
-The same function can have both `_Safe` and `_Unsafe` declarations:
+The same function can have both `SAFE` and `UNSAFE` declarations:
 
 ```c
-_Unsafe int* foo(int* p);              // unsafe version
-_Safe int* _Owned foo(int* _Owned p);  // safe version: adds _Owned
+UNSAFE int* foo(int* p);              // unsafe version
+SAFE int* OWNED foo(int* OWNED p);  // safe version: adds OWNED
 ```
 
-- `_Safe` declaration may **add** `_Owned`, `_Borrow`, `_Owned _ArrayElem`, or `_Borrow _ArrayElem` to raw pointer params/returns. `_Owned _ArrayElem` and `_Borrow _ArrayElem` are added as **whole units** — you cannot upgrade a plain `_Owned` to `_Owned _ArrayElem` across declarations.
-- Must **not remove** qualifiers present in the `_Unsafe` declaration, nor swap `_Owned` for `_Borrow` (and vice versa). Standard C qualifiers (`const`, `volatile`, …) on the **return type** must also be preserved; on **parameter types** they are stripped for compatibility.
-- In safe context, only `_Safe` overload is callable. In unsafe context, `_Safe` version preferred when types match.
+- `SAFE` declaration may **add** `OWNED`, `BORROW`, `OWNED _ArrayElem`, or `BORROW _ArrayElem` to raw pointer params/returns. `OWNED _ArrayElem` and `BORROW _ArrayElem` are added as **whole units** — you cannot upgrade a plain `OWNED` to `OWNED _ArrayElem` across declarations.
+- Must **not remove** qualifiers present in the `UNSAFE` declaration, nor swap `OWNED` for `BORROW` (and vice versa). Standard C qualifiers (`const`, `volatile`, …) on the **return type** must also be preserved; on **parameter types** they are stripped for compatibility.
+- In safe context, only `SAFE` overload is callable. In unsafe context, `SAFE` version preferred when types match.
 - **Generic functions do NOT support mixed mode**
 - If a function has multiple declarations of the same safety level, they must be consistent
 
 ## 6. Function Pointer Rules
 
-- `_Safe` function pointers can only be assigned from functions that have a `_Safe` declaration
-- `_Unsafe` function pointers can be assigned from either `_Safe` or `_Unsafe` functions (if types are compatible)
+- `SAFE` function pointers can only be assigned from functions that have a `SAFE` declaration
+- `UNSAFE` function pointers can be assigned from either `SAFE` or `UNSAFE` functions (if types are compatible)
 
 ```c
-_Safe void safe_fn(void);
-_Unsafe void unsafe_fn(void);
+SAFE void safe_fn(void);
+UNSAFE void unsafe_fn(void);
 
-_Safe void (*sp)(void) = nullptr;
+SAFE void (*sp)(void) = VOS_NULL_PTR;
 sp = safe_fn;    // ok
-sp = unsafe_fn;  // error: no _Safe declaration available
+sp = unsafe_fn;  // error: no SAFE declaration available
 ```
 
 ## 7. Complete Example
 
 ```c
 #include <stdio.h>
-#include "bishengc_safety.hbs"
+#include "bishengc_safety.h"
 
-_Safe int add(int a, int b) { return a + b; }
+SAFE int add(int a, int b) { return a + b; }
 
-_Safe int readBorrow(const int *_Borrow ref) {
-    return *ref;  // ok: _Borrow dereference is safe
+SAFE int readBorrow(const int *BORROW ref) {
+    return *ref;  // ok: BORROW dereference is safe
 }
 
 void mixedFunction(void) {
     int *raw = (int *)malloc(sizeof(int));
     *raw = 100;
-    _Safe {
+    SAFE {
         int x = 42;
         int y;  // ok: basic type, no init needed
-        const int *_Borrow ref = &_Const x;
+        const int *BORROW ref = &BSC_CONST x;
         y = readBorrow(ref);
-        _Unsafe {
+        UNSAFE {
             printf("from safe zone: %d\n", y);
             free(raw);
         }
     }
 }
 
-_Safe int main(void) {
+SAFE int main(void) {
     int sum = add(10, 20);
-    const int *_Borrow r = &_Const sum;
-    _Unsafe { printf("sum = %d\n", *r); }
+    const int *BORROW r = &BSC_CONST sum;
+    UNSAFE { printf("sum = %d\n", *r); }
     return 0;
 }
 ```

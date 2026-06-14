@@ -316,8 +316,8 @@ rewrite to `T *_Owned`. The pattern is ALWAYS `T *_Owned`.
 
 - Files: `.cbs` (source), `.hbs` (header). Compile: `clang file.cbs -o output`
 - `.c`/`.h` files can be compiled as BSC with `-x bsc` (or `-xbsc`, both work): `clang -x bsc file.c -o output`
-- `#include "bishengc_safety.hbs"` for safe APIs
-- Prefer `safe_malloc<T>(val)` (returns `T *_Owned`, no cast) and `safe_free((void *_Owned)p)`
+- `#include "bsc_compat.h"` —— the project's dual-compile shim (do NOT include `bishengc_safety.hbs` directly; its `safe_malloc<T>` / `safe_free` are BSC-only generics and break dual compilation)
+- Prefer the dual-compile macros: `SAFE_MEMALLOC(T)` / `SAFE_CALLOC(T)` for single objects, `SAFE_MEMALLOC_ARR(T, n)` / `SAFE_CALLOC_ARR(T, n)` for arrays, `SAFE_FREE(p)` / `SAFE_FREE_ARR(arr)` for release
 - Raw↔`_Owned` direct C casts are **forbidden even in `_Unsafe`**. Use the builtins:
   - Raw → `_Owned`: `__take_from_raw(raw_ptr)` (after null-check if nullability-check is on)
   - `_Owned` → raw: `__move_to_raw(owned_ptr)` (transfers ownership) OR `(T *)&_Mut *owned_ptr` (just borrows, keeps ownership)
@@ -375,7 +375,7 @@ Wrong:   `_Owned int *p`, `_Nullable int *q`  (causes "unknown type name" error)
 ## Quick Rules
 
 - `.c`/`.h` files: compile with `clang -x bsc file.c -o output` (no renaming needed)
-- Include `bishengc_safety.hbs` for `safe_malloc<T>(val)` and `safe_free((void *_Owned)p)`
+- Include `bsc_compat.h` (the dual-compile shim) and use `SAFE_MEMALLOC(T)` / `SAFE_FREE(p)` / `SAFE_MEMALLOC_ARR(T, n)` / `SAFE_FREE_ARR(arr)`. Do NOT include `bishengc_safety.hbs` directly — its `safe_malloc<T>` / `safe_free` are BSC-only generics
 - Raw↔`_Owned` C casts are **forbidden everywhere**, even in `_Unsafe`. Use `__take_from_raw(raw_ptr)` and `__move_to_raw(owned_ptr)` instead of `(T *_Owned)` / `(T *)` casts
 - `_Owned` and `_Borrow` are **non-null by default** — add `_Nullable` if the value may be null
 - Use `nullptr`, never `NULL`, in BSC code

@@ -5,7 +5,7 @@
  * 在 BSC 下，展开为实际的修饰词
  *
  * 设计原则：
- *   - 内存管理使用泛型函数，声明为 _Safe，实现使用 _Unsafe
+ *   - 内存管理使用泛型函数，声明为 SAFE，实现使用 UNSAFE
  *   - 类型安全由编译器保证
  *   - 不依赖 bishengc_safety.hbs，独立实现
  */
@@ -14,6 +14,7 @@
 #define BSC_COMPAT_H
 
 #include <stdlib.h>
+#include <stdint.h>
 
 #ifdef __bishengc
 
@@ -25,6 +26,8 @@
 #define SAFE _Safe
 #define UNSAFE _Unsafe
 #define VOS_NULL_PTR nullptr
+#define NULLABLE _Nullable
+#define NONNULL _Nonnull
 
 /* 数组指针类型限定符 */
 #define OWNED_ARRAY     _Owned _ArrayElem
@@ -38,62 +41,88 @@
 #define TO_OWNED_ARR(T, p)         __take_array_from_raw(p)
 #define FROM_OWNED_ARR(T, p)       __move_array_to_raw(p)
 
-/* 类型转换宏 - 裸指针 ↔ borrow (T 为基类型，如 int) */
-#define TO_BORROW(T, p)            ((T *)(p))
-#define FROM_BORROW(T, p)          ((T *)(p))
+/* 类型转换宏 - 裸指针 → borrow (T 为基类型，如 int)
+ *
+ * 实测: 在 _Safe 区把 raw -> _Borrow 既不能用 (T *)p 隐式过去，也不能只用
+ * _Unsafe((T *)p) —— cast 必须显式落到 T *_Borrow 上，且必须被 _Unsafe 包住。
+ *  - _Unsafe((T *_Borrow)p)  ✅
+ *  - _Unsafe { (T *_Borrow)p }  ✅
+ *  - (T *_Borrow)p          ❌ "conversion ... forbidden in the safe zone"
+ *  - _Unsafe((T *)p) 赋给 _Borrow 变量  ❌ 同上
+ *
+ * 注意：BORROW → 裸指针 没有对应宏，必须显式 UNSAFE { (T *)b } 并写注释说明原因。 */
+#define GET_BORROW_FROM_PTR(T, p)            _Unsafe((T *_Borrow)(p))
 
-/* 标准库函数二次安全声明 */
-_Safe size_t strlen(const char *_Borrow s);
-_Safe char *strcpy(char *_Borrow dst, const char *_Borrow src);
-_Safe int strcmp(const char *_Borrow s1, const char *_Borrow s2);
-_Safe int printf(const char *_Borrow __fmt, ...) __attribute__((format(printf, 1, 2)));
+/* 标准库函数二次安全声明
+ * 全部标 NONNULL：libc 这些函数传入 NULL 是未定义行为，调用方必须保证非空。 */
+SAFE size_t strlen(const char *BORROW NONNULL s);
+SAFE char *NONNULL strcpy(char *BORROW NONNULL dst, const char *BORROW NONNULL src);
+SAFE int strcmp(const char *BORROW NONNULL s1, const char *BORROW NONNULL s2);
+SAFE int printf(const char *BORROW NONNULL __fmt, ...) __attribute__((format(printf, 1, 2)));
 
 /* 内存管理 - 单对象泛型函数 */
-_Safe T *_Owned bsc_malloc<T>(void) {
-    _Unsafe {
-        return (T *)__take_from_raw(malloc(sizeof(T)));
+SAFE T *OWNED NULLABLE bsc_malloc<T>(void) {
+    UNSAFE {
+        T *addr = (T *)malloc(sizeof(T));
+        if (addr == VOS_NULL_PTR) { return VOS_NULL_PTR; }
+        return TO_OWNED(T *, addr);
     }
 }
 
-_Safe T *_Owned bsc_calloc<T>(void) {
-    _Unsafe {
-        return (T *)__take_from_raw(calloc(1, sizeof(T)));
+SAFE T *OWNED NULLABLE bsc_calloc<T>(void) {
+    UNSAFE {
+        T *addr = (T *)calloc(1, sizeof(T));
+        if (addr == VOS_NULL_PTR) { return VOS_NULL_PTR; }
+        return TO_OWNED(T *, addr);
     }
 }
 
-_Safe void bsc_free<T>(T *_Owned p) {
-    _Unsafe {
-        free(__move_to_raw(p));
+SAFE void bsc_free<T>(T *OWNED NULLABLE p) {
+    UNSAFE {
+        if (p != VOS_NULL_PTR) {
+            free(FROM_OWNED(T *, p));
+        }
     }
 }
 
 /* 内存管理 - 数组泛型函数 */
-_Safe T *_Owned _ArrayElem bsc_malloc_array<T>(size_t n) {
-    _Unsafe {
+SAFE T *OWNED_ARRAY NULLABLE bsc_malloc_array<T>(size_t n) {
+    UNSAFE {
         size_t count = (n > 0) ? n : 1;
-        return (T *)__take_array_from_raw(malloc(count * sizeof(T)));
+        T *addr = (T *)malloc(count * sizeof(T));
+        if (addr == VOS_NULL_PTR) { return VOS_NULL_PTR; }
+        return TO_OWNED_ARR(T *, addr);
     }
 }
 
-_Safe T *_Owned _ArrayElem bsc_calloc_array<T>(size_t n) {
-    _Unsafe {
+SAFE T *OWNED_ARRAY NULLABLE bsc_calloc_array<T>(size_t n) {
+    UNSAFE {
         size_t count = (n > 0) ? n : 1;
-        return (T *)__take_array_from_raw(calloc(count, sizeof(T)));
+        T *addr = (T *)calloc(count, sizeof(T));
+        if (addr == VOS_NULL_PTR) { return VOS_NULL_PTR; }
+        return TO_OWNED_ARR(T *, addr);
     }
 }
 
-_Safe void bsc_free_array<T>(T *_Owned _ArrayElem p) {
-    _Unsafe {
-        free(__move_array_to_raw(p));
+/* 调用方保证 p 非空（NONNULL）；bsc_malloc_array 返回 NULLABLE，调用方需 narrow 后再 free。
+ * uintptr_t 中转：BSC 编译器在 __move_array_to_raw 带 nullability 的 OWNED_ARRAY 上
+ * 无法正确剥离 OWNED，直接 (void*) cast 会报 "cannot cast _Owned _ArrayElem to void*"；
+ * 经整数中转剥除所有 BSC 限定符，是已知的 workaround。 */
+SAFE void bsc_free_array<T>(T *OWNED_ARRAY NONNULL p) {
+    UNSAFE {
+        free((void *)(uintptr_t)FROM_OWNED_ARR(T *, p));
     }
 }
 
-/* 指针交换 */
-_Safe void bsc_swap_ptr<T>(T **_Borrow left, T **_Borrow right) {
-    _Unsafe {
-        T *tmp = *(T *_Nonnull)left;
-        *(T *_Nonnull)left = *(T *_Nonnull)right;
-        *(T *_Nonnull)right = tmp;
+/* 指针交换
+ * 外层 *BORROW NONNULL：传入的借用本身必须非空（函数解引用 left/right）。
+ * 内层 *NULLABLE：被交换的两个 T* 可空，更通用——NONNULL 也能隐式适配。 */
+SAFE void bsc_swap_ptr<T>(T *NULLABLE *BORROW NONNULL left,
+                          T *NULLABLE *BORROW NONNULL right) {
+    UNSAFE {
+        T *tmp = *left;
+        *left = *right;
+        *right = tmp;
     }
 }
 
@@ -115,6 +144,8 @@ _Safe void bsc_swap_ptr<T>(T **_Borrow left, T **_Borrow right) {
 #define SAFE
 #define UNSAFE
 #define VOS_NULL_PTR NULL
+#define NULLABLE
+#define NONNULL
 
 /* 数组指针类型 - 标准 C 下为空 */
 #define OWNED_ARRAY
@@ -125,8 +156,7 @@ _Safe void bsc_swap_ptr<T>(T **_Borrow left, T **_Borrow right) {
 #define FROM_OWNED(T, p)           ((T)(p))
 #define TO_OWNED_ARR(T, p)         ((T)(p))
 #define FROM_OWNED_ARR(T, p)       ((T)(p))
-#define TO_BORROW(T, p)            ((T *)(p))
-#define FROM_BORROW(T, p)          ((T *)(p))
+#define GET_BORROW_FROM_PTR(T, p)            ((T *)(p))
 
 /* 内存管理宏 */
 #define SAFE_MEMALLOC(T)        ((T *)malloc(sizeof(T)))

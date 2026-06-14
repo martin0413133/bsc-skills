@@ -1,126 +1,143 @@
 ---
 name: bsc-safe-zone
-description: "BiSheng C safe zones. When you write _Safe functions, _Unsafe escape blocks, or decide where the safety boundary goes, use this Skill."
+description: "BiSheng C safe zones. When you write SAFE functions, UNSAFE escape blocks, or decide where the safety boundary goes, use this Skill."
 ---
 
 # BSC Safe Zones (Lite)
 
-## 1. What `_Safe` and `_Unsafe` Mean
+## 1. What `SAFE` and `UNSAFE` Mean
 
-- `_Safe` = compiler enforces memory safety (ownership, borrow checking, nullability).
-- `_Unsafe` = standard C behavior, no extra checking.
-- **Default context is `_Unsafe`.** You opt in to safety with `_Safe`.
+- `SAFE` = compiler enforces memory safety (ownership, borrow checking, nullability).
+- `UNSAFE` = standard C behavior, no extra checking.
+- **Default context is `UNSAFE`.** You opt in to safety with `SAFE`.
 
 ```c
-_Safe int add(int a, int b) { return a + b; }       // safety-checked
-void plain(void) { int x = 5; }                      // default _Unsafe
+SAFE int add(int a, int b) { return a + b; }       // safety-checked
+void plain(void) { int x = 5; }                      // default UNSAFE
 ```
 
-## 2. Rules Inside `_Safe` Code
+## 2. Rules Inside `SAFE` Code
 
-**Plain `&` is forbidden — use `&_Const` or `&_Mut`:**
+**Plain `&` is forbidden — use `&BSC_CONST` or `&MUT`:**
 ```c
-_Safe void f(void) {
+SAFE void f(void) {
     int x = 1;
     int *p = &x;                 // ERROR
-    int *_Borrow p = &_Mut x;    // OK
+    int *BORROW p = &MUT x;    // OK
 }
 ```
 
 **Raw pointer dereference is forbidden:**
 ```c
-_Safe void f(int *raw) {
+SAFE void f(int *raw) {
     int v = *raw;                // ERROR: can't deref raw pointer
 }
-_Safe void g(const int *_Borrow b) {
-    int v = *b;                  // OK: _Borrow deref is safe
+SAFE void g(const int *BORROW b) {
+    int v = *b;                  // OK: BORROW deref is safe
 }
 ```
 
-**Use `nullptr`, not `NULL`:**
+**Use `VOS_NULL_PTR`, not `NULL`:**
 ```c
-_Safe void f(void) {
-    int *_Owned _Nullable p = NULL;       // ERROR
-    int *_Owned _Nullable p = nullptr;    // OK
+SAFE void f(void) {
+    int *OWNED _Nullable p = NULL;       // ERROR
+    int *OWNED _Nullable p = VOS_NULL_PTR;    // OK
 }
 ```
 
 **Pointer variables must be initialized:**
 ```c
-_Safe {
-    int *_Owned _Nullable p = nullptr;    // OK
-    int *_Owned p;                         // ERROR: must initialize
+SAFE {
+    int *OWNED _Nullable p = VOS_NULL_PTR;    // OK
+    int *OWNED p;                         // ERROR: must initialize
 }
 ```
 
 **No casts between different pointer types:**
 ```c
-_Safe {
-    int *_Owned a = ...;
-    char *_Owned b = (char *_Owned)a;    // ERROR: different pointed-to types
+SAFE {
+    int *OWNED a = ...;
+    char *OWNED b = (char *OWNED)a;    // ERROR: different pointed-to types
 }
 ```
 
-## 3. `_Unsafe` Escape Blocks
+**Mutable `static` inside `SAFE` bodies needs a per-declaration `UNSAFE`:**
+```c
+SAFE void f(void) {
+    static int *p = (int*)0;                  // ERROR: "defining mutable global
+                                              // variables is not allowed within
+                                              // the safe zone"
+    UNSAFE static int *p = (int*)0;           // OK: per-declaration UNSAFE
+    UNSAFE static int *OWNED q = nullptr;     // OK: same
+    static const int K = 1;                   // OK: const doesn't need UNSAFE
+}
+```
+You do NOT need to convert the whole function to `UNSAFE`. The `UNSAFE` single-statement form (`UNSAFE static T x = ...;`) is enough. Reads / writes of that variable still need an `UNSAFE { ... }` block. Concurrency and reentrancy safety become your responsibility after `UNSAFE`.
 
-When you need a C operation inside a `_Safe` function, wrap it in `_Unsafe { ... }`:
+## 3. `UNSAFE` Escape Blocks
+
+When you need a C operation inside a `SAFE` function, wrap it in `UNSAFE { ... }`:
 
 ```c
-_Safe void f(const int *_Borrow v) {
-    _Unsafe { printf("%d\n", *v); }      // printf is variadic, needs _Unsafe
+SAFE void f(const int *BORROW v) {
+    UNSAFE { printf("%d\n", *v); }      // printf is variadic, needs UNSAFE
 }
 ```
 
 Three forms:
 ```c
-_Unsafe { ... }              // block
-_Unsafe int x = 1;           // statement
-char c = _Unsafe((char)n);   // expression
+UNSAFE { ... }              // block
+UNSAFE int x = 1;           // statement
+char c = UNSAFE((char)n);   // expression
 ```
 
-## 4. Design Principle — Keep `_Unsafe` Small
+## 4. Design Principle — Keep `UNSAFE` Small
 
-**Make the `_Safe` interface wide, the `_Unsafe` surface tiny.**
+**Make the `SAFE` interface wide, the `UNSAFE` surface tiny.**
 
 ```c
-// GOOD — function is _Safe, only the one unsafe line is wrapped
-_Safe String from_cstr(const char *s) {
-    _Unsafe { return String::from(s); }
+// GOOD — function is SAFE, only the one unsafe line is wrapped
+SAFE char *OWNED dup_cstr(const char *s) {
+    UNSAFE {
+        size_t n = strlen(s) + 1;
+        return __take_from_raw((char*)memcpy(malloc(n), s, n));
+    }
 }
 
-// BAD — whole function is _Unsafe just for one line
-_Unsafe String from_cstr(const char *s) {
-    return String::from(s);
+// BAD — whole function is UNSAFE just for one wrapping
+UNSAFE char *OWNED dup_cstr(const char *s) {
+    size_t n = strlen(s) + 1;
+    return __take_from_raw((char*)memcpy(malloc(n), s, n));
 }
 ```
 
-Once a function is `_Unsafe`, every caller must also be `_Unsafe` or wrap the call — the cost spreads. Keep the boundary shallow.
+Once a function is `UNSAFE`, every caller must also be `UNSAFE` or wrap the call — the cost spreads. Keep the boundary shallow.
 
 ## 5. Pointer Conversion Rules
 
-| Conversion | In `_Safe` |
+| Conversion | In `SAFE` |
 |---|---|
-| `T *_Borrow` → `void *_Borrow` | OK (implicit) |
-| `void *_Borrow` → `T *_Borrow` | Requires `_Unsafe(expr)` cast |
-| `T *_Owned` → `void *_Owned` | OK (explicit cast) |
-| `T *_Owned` → raw `T *` | Forbidden (use `__move_to_raw` via `_Unsafe`) |
-| `T *_Borrow` → raw `T *` | Forbidden |
-| Cast between two different `T *_Borrow` types | Forbidden |
+| `T *BORROW` → `void *BORROW` | OK (implicit) |
+| `void *BORROW` → `T *BORROW` | Requires `UNSAFE(expr)` cast |
+| `T *OWNED` → `void *OWNED` | OK (explicit cast) |
+| `T *OWNED` → raw `T *` | Forbidden (use `__move_to_raw` via `UNSAFE`) |
+| `T *BORROW` → raw `T *` | Forbidden |
+| Cast between two different `T *BORROW` types | Forbidden |
 
 ## 6. The Void-Borrow Two-Step Cast
 
-To cast between two unrelated `_Borrow` pointer types (e.g. in a vtable trampoline), go through `void *_Borrow`:
+To cast between two unrelated `BORROW` pointer types (e.g. in a vtable trampoline), go through `void *BORROW`:
 
 ```c
-// Goal: cast public_t *_Borrow to private_t *_Borrow
-private_t *_Borrow _Nonnull this = _Unsafe(
-    (private_t *_Borrow _Nonnull)(void *_Borrow _Nonnull)self);
+// Goal: cast public_t *BORROW to private_t *BORROW
+private_t *BORROW _Nonnull this = UNSAFE(
+    (private_t *BORROW _Nonnull)(void *BORROW _Nonnull)self);
 ```
 
-- `public_t *_Borrow → void *_Borrow` — implicit, allowed in `_Safe`
-- `void *_Borrow → private_t *_Borrow` — explicit, requires `_Unsafe(expr)`
+- `public_t *BORROW → void *BORROW` — implicit, allowed in `SAFE`
+- `void *BORROW → private_t *BORROW` — explicit, requires `UNSAFE(expr)`
 
-## 7. When You Legitimately Need `_Unsafe`
+## 7. When You Legitimately Need `UNSAFE`
 
 - Calling C library functions (e.g. `printf`, `memcpy`, `fopen`)
 - Raw pointer arithmetic
@@ -133,26 +150,26 @@ Not legitimate uses:
 
 ## 8. Common Mistakes
 
-**Forgetting `nullptr`:**
+**Forgetting `VOS_NULL_PTR`:**
 ```c
-_Safe void f(void) {
-    int *_Owned _Nullable p = NULL;       // ERROR
-    int *_Owned _Nullable p = nullptr;    // OK
+SAFE void f(void) {
+    int *OWNED _Nullable p = NULL;       // ERROR
+    int *OWNED _Nullable p = VOS_NULL_PTR;    // OK
 }
 ```
 
-**Plain `&` in `_Safe`:**
+**Plain `&` in `SAFE`:**
 ```c
-_Safe void f(int x) {
+SAFE void f(int x) {
     int *p = &x;                          // ERROR
-    int *_Borrow p = &_Mut x;             // OK
+    int *BORROW p = &MUT x;             // OK
 }
 ```
 
-**Whole function marked `_Unsafe` unnecessarily:**
+**Whole function marked `UNSAFE` unnecessarily:**
 ```c
-_Unsafe void process(const int *_Borrow v) {
-    _Unsafe { printf("%d", *v); }         // Inner _Unsafe was needed — but
-}                                          // the function didn't have to be _Unsafe.
-                                          // Mark it _Safe instead.
+UNSAFE void process(const int *BORROW v) {
+    UNSAFE { printf("%d", *v); }         // Inner UNSAFE was needed — but
+}                                          // the function didn't have to be UNSAFE.
+                                          // Mark it SAFE instead.
 ```
