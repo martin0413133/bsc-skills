@@ -22,8 +22,10 @@ description: "Use when migrating a C codebase to BiSheng C end-to-end, orchestra
 | 我现在的处境 | 跳到 |
 |---|---|
 | 不知道从哪起步 | [一键运行](#一键运行) |
+| 项目刚 setup，要确认 BSC 环境能跑 | [阶段 1：准备](#阶段-1准备) |
 | 头文件刚迁过来还没校对 | [阶段 2：检查头文件](#阶段-2检查头文件) |
 | 头文件校对完了，担心行为变了 | [阶段 3：对比行为](#阶段-3对比行为) |
+| 想看完整告警全貌 / 给后续清理排优先级 | [阶段 4：编译收集告警](#阶段-4编译收集告警) |
 | 编译有一堆告警/错误 | [阶段 5：清理告警](#阶段-5清理告警并行) |
 | 告警清完，要验收 | [阶段 6：验证（双编译器）](#阶段-6验证双编译器) |
 | 不确定要用哪个宏 | [Quick Reference](#quick-reference项目宏速查) |
@@ -108,7 +110,7 @@ python3 skills/bsc-migrate-workflow/scripts/migrate.py \
 
 ## 适配你的项目布局
 
-本 skill 的 bash 示例用 `<PROJECT>` / `<BEP>` / `<MIGRATED>` / `<COMPAT>` / `<BUILD_CMD>` 四个占位符。开工前先填好：
+本 skill 的 bash 示例用 `<PROJECT>` / `<BEP>` / `<MIGRATED>` / `<COMPAT>` / `<BUILD_CMD>` 五个占位符。开工前先填好：
 
 | 占位符 | 含义 | lighttpd 示例 |
 |---|---|---|
@@ -153,46 +155,13 @@ grep -rnE "^\s*union \w+" <MIGRATED>/*.h
 
 **任何一项命中**，迁移前必须**先决定**：
 - a) 重设计核心类型，把 `OWNED` / `BORROW` 字段改回裸指针，把所有权追踪放到包装函数；
-- b) **Layout-compatible static struct + 一次性 `UNSAFE` cast**（推荐，详见下方）；
+- b) **Layout-compatible static struct + 一次性 `UNSAFE` cast**（推荐用于含 OWNED 字段的核心 struct 又必须存在 `static const T table[]` 的场景，lighttpd 实测通过）——完整代码示例、合法性论证、适用边界见 [assets/layout-compatible-static-table.md](assets/layout-compatible-static-table.md)；
 - c) 把全局表改成函数局部 once-init（`UNSAFE static T arr[N]`）；
 - d) 缩小本次迁移范围，绕开撞墙模块。
 
-#### 方案 b：Layout-compatible 静态表
+> 选项 a/b 都是**非平凡类型重设计**（新的所有权流、新的 SAFE/UNSAFE 边界）——决定前**必须**先按 [bsc-design] 走一遍设计 checklist（OWNED 字段 vs 裸指针的取舍、union 替代策略、析构器设计），不要凭直觉拍板。选项 c/d 是回避策略，不涉及类型设计，可以直接做。
 
-针对 "`buffer` 含 `OWNED` 字段、`static const buffer table[]` 拒绝" 这种最常见的场景：
-
-```c
-/* buffer (在 buffer.h):
- *   typedef struct { char *OWNED NULLABLE ptr; uint32_t used; uint32_t size; } buffer;
- * 含 OWNED，不能作全局变量。 */
-
-/* 解决：定义同 layout、无 OWNED 的兄弟 struct */
-struct buf_static {
-    const char *ptr;
-    uint32_t used;
-    uint32_t size;
-};
-
-static const struct buf_static http_versions[] = {
-    { "HTTP/1.0", 9, 0 },
-    { "HTTP/1.1", 9, 0 },
-    /* ... */
-};
-
-/* 在 SAFE API 边界一次性 reinterpret */
-SAFE const buffer *http_version_buf (http_version_t i) {
-    UNSAFE {
-        return (const buffer *)&http_versions[i];
-    }
-}
-```
-
-合法性论证：
-1. `char *OWNED NULLABLE` 与 `char *` 大小、对齐相同（bsc-borrowing §10），两个 struct 字段偏移一致，reinterpret 是 layout 安全的。
-2. 调用方拿到 `const buffer *` 永远不取所有权（无 `FROM_OWNED`），所以 "撒谎说有 OWNED" 不会触发错误的所有权追踪。
-3. `UNSAFE` 限定符把"这个 cast 是有意的"声明清楚，便于审计。
-
-lighttpd 真实案例：`src/http_kv.c` 用本模式把 `static const buffer http_versions[]` / `http_methods[]` 迁通——见 [assets/lighttpd-validation.md](assets/lighttpd-validation.md)。整体效果：`http_kv.h + http_kv.c` 从 223 个错误降到 0，整 src 错误数 1063 → 997（-6.2%）。
+[bsc-design]: ../bsc-design/SKILL.md
 
 ### 阶段 2：检查头文件
 
@@ -214,6 +183,45 @@ python3 skills/bsc-header-check/scripts/check-header.py '<MIGRATED>/*.h'
 - 数组形参用裸指针而不是 `T *BORROW _ArrayElem` / `BORROW_ARRAY`
 
 详细规则见 [bsc-header-check]。
+
+#### Sub-agent 调度（头文件 ≥ 5 个时推荐）
+
+头文件少（1–4 个）就主 agent 串行修。**头文件多 + 每个标注错误多**时，跟阶段 5 一样派 sub-agent 并行——但**比阶段 5 多一道依赖判定**，因为头文件会 `#include` 彼此。
+
+```bash
+# 1. 先建头文件依赖图：每个 .h include 了项目内的哪些 .h
+for h in <MIGRATED>/*.h; do
+    echo "$h:"
+    grep -oE '#include +"[^"]+\.h"' "$h" | sed 's/.*"\(.*\)".*/  \1/'
+done
+```
+
+调度规则：
+
+1. **独立头文件**（彼此不互相 include）→ 每个派一个 sub-agent，并行
+2. **被多个其他头 include 的"底层" .h**（如 `buffer.h`、`base.h`） → 先单独修，等它稳定再派 sub-agent 改依赖它的上层头
+3. **互相 include 的环** → 主 agent 串行手工修（sub-agent 拿不到完整视图）
+4. 同一时刻一个 .h 只允许一个 sub-agent 修改
+
+#### Sub-agent 提示词模板（头文件版）
+
+```text
+修正 <header_path> 的 BSC 标注错误。
+
+参考的 skill：bsc-header-check（标注规则与决策树）
+
+输入：check-header.py 对该文件的输出（粘贴在下方）
+<paste check-header.py output for this file>
+
+约束：
+1. 只改这一个 .h
+2. 不改任何 .c（阶段 5 才处理实现）
+3. 不要执行编译
+4. 不要碰其他头文件——即使发现别的 .h 也有问题，列出来交还主 agent
+5. 完成后用 markdown 列出每处修改 + 引用 bsc-header-check 的具体规则
+```
+
+> 阶段 5 那条"主 agent 全部完成后统一编译验证"在阶段 2 也适用：sub-agent 修完所有 .h 后，主 agent 重跑 `check-header.py` 验收，再进阶段 3。
 
 ### 阶段 3：对比行为
 
@@ -290,6 +298,37 @@ python3 skills/bsc-migrate-workflow/scripts/collect-files.py build.log
 
 > 实测印证了"先修头文件"策略：1 个头文件（`src/http_kv.h`）的 208 个错误约占总数 21%，把它修好下游绝大多数 .c 错误会自动消失。
 
+#### 何时把 build 步骤丢给 sub-agent
+
+默认主 agent 直接跑 build 循环——足够快、context 开销小。**但**当下列条件命中时，把 build 整段丢给一个 sub-agent，让它只把汇总表回传：
+
+| 触发条件 | 阈值 |
+|---|---|
+| 预计 build.log 行数 | ≥ 3000 行（每文件 ~50 行错误 × 60+ 文件） |
+| 主 agent context 剩余 | < 40% |
+| 同一 build 需要反复重跑 | ≥ 3 次（每轮拉一份新 log） |
+
+Sub-agent 提示词（build 版）：
+
+```text
+跑 <PROJECT> 下的 BSC build 循环并按文件汇总错误。
+
+步骤：
+1. cd <PROJECT>
+2. : > build.log
+3. for f in <MIGRATED>/*.c; do <BUILD_CMD> "$f" >> build.log 2>&1; done
+4. python3 skills/bsc-migrate-workflow/scripts/collect-files.py build.log
+
+只回传：
+- collect-files.py 的完整输出（文件列表 + 分类计数）
+- build.log 的总行数与生成路径
+- 中途失败的命令（如果有）
+
+不要回传 build.log 原文。
+```
+
+这样主 agent 只承担"文件列表 + 计数表"这点 context，足够做阶段 5 的优先级排序与 sub-agent 派发。
+
 ### 阶段 5：清理告警（并行）
 
 > **前提**：阶段 2 已完成。头文件接口正确时，文件间告警才相互独立。
@@ -308,6 +347,8 @@ python3 skills/bsc-migrate-workflow/scripts/collect-files.py build.log
 
 参考的 skill：
 - bsc-clean-warnings：告警分类与修复优先级
+- bsc-common-mistakes：通用陷阱（修饰词位置、union 成员访问、SAFE 区 ++/-- 返回 void 等）
+  ＋已知编译器 Bug §7.6/§7.7（OWNED 在 if/while/for 条件、return 借用读取局部 OWNED）
 - bsc-borrowing：借用规则
 - bsc-type-cast：宏转换规则
 
@@ -387,90 +428,27 @@ python3 skills/bsc-clean-warnings/scripts/parse-warnings.py build2.log
 
 lighttpd 真实案例：`http_kv.c` 第一版整体裹 25 行 UNSAFE，重写后只剩 4 处点状 UNSAFE 约 4 行，错误数相同（997 → 997），但 90% 代码恢复了 BSC 检查。
 
-## 已知编译器 Bug（迁移中必踩，会引起 double-free 或返回值错误）
+## 已知编译器 Bug 与 C 二级指针政策
 
-### Bug 1：`if/while/for/switch` 条件里直接消耗 `OWNED`，move-tracking 失效
+> 这些坑在迁移中**必踩**，但完整的诊断、reproducer、根因分析放在更合适的地方，避免本文档重复维护。
 
-```c
-// 危险：double free
-if (consume(owned_value) == 1) { ... }
-// owned_value 被认为还存活，后续作用域结束又会析构
-
-// 安全：拆成临时变量
-int r = consume(owned_value);
-if (r == 1) { ... }
-```
-
-**症状**：`free(): double free detected in tcache 2`
-
-**触发**：`if/while/for/switch` 的控制表达式里调用了消耗 `OWNED` 参数的函数。
-
-### Bug 2：`OWNED` 局部变量的析构在 `return` 借用读取之前执行
-
-```c
-// 危险：返回值错误
-SAFE bool check(const T *BORROW a) {
-    T local = make();
-    return helper(a, &BSC_CONST local);   // local 已被析构
-}
-
-// 安全：先求值，再 return
-SAFE bool check(const T *BORROW a) {
-    T local = make();
-    bool r = helper(a, &BSC_CONST local);
-    return r;
-}
-```
-
-**症状**：返回值错误；插入一句无关 `printf(...)` 后"自愈"——典型悬空借用读取。
-
-**触发**：函数有 `OWNED` 局部变量，`return` 表达式通过借用读取该变量，被调函数实际解引用了借用。
-
-> ⚠️ 取局部变量借用**只能**写 `&BSC_CONST local` / `&MUT local`，不要走 `GET_BORROW_FROM_PTR(T, &local)`——后者经裸指针中转，会断掉借用 checker 的跟踪。BORROW↔BORROW 类型不一致时用 `BORROW_CAST(T, b)`，同样不要绕 raw。
+- **`OWNED` 实参在 `if`/`while`/`for`/`switch` 条件里直接消耗 → double-free**：拆成 `int r = consume(x); if (r == 1) {...}`。完整 reproducer + 适用/不适用清单见 `bsc-common-mistakes` §7.6。
+- **`OWNED` 局部变量析构在 `return` 借用读取之前执行 → 返回值悄悄错**：把返回表达式先存进临时 `int r = helper(...); return r;`。完整诊断思路见 `bsc-common-mistakes` §7.7。
+- **取局部变量借用只能用 `&BSC_CONST local` / `&MUT local`**，不要走 `GET_BORROW_FROM_PTR(T, &local)`——后者经裸指针中转会断掉借用 checker 跟踪。BORROW↔BORROW 类型不一致时用 `BORROW_CAST(T, b)`，同样不要绕 raw。
+- **C 二级指针 release（`void release(T **pp)`）在 bep-preserving 阶段没有干净改法**：保留实测对照表、一级/二级签名权衡、项目政策（阶段 1 占位 + 阶段 2 重设计）见 [assets/double-pointer-release-policy.md](assets/double-pointer-release-policy.md)。
 
 ---
 
-## 已知限制：C 二级指针 release 接口在 bep-preserving 阶段无干净改法
+## Common Mistakes（工作流特有）
 
-C 习语 `void release(T **pp) { free(*pp); *pp = NULL; }` 在 BSC 里**没有保持 bep（原 C 源码）签名不变**的等价写法。实测：
-
-| 试图保留二级指针签名的写法 | 实测结果 |
-|---|---|
-| `SAFE void release(T *OWNED *pp)` + SAFE caller `release(&c)` | ❌ `'&' operator is forbidden in the safe zone`（raw outer + safe zone） |
-| 同上 + caller 包 `UNSAFE { release(&c); }` | ❌ `memory leak of value: 'c'`（UNSAFE 块对 BSC ownership-analysis 不透明） |
-| `SAFE void release(T *OWNED NULLABLE *BORROW pp)` 内直写 `SAFE_FREE(*pp)` | ❌ `_Borrow type does not allow move ownership`（直接 move-out 借用槽被拒） |
-| 同上但函数体用 `SAFE_SWAP_PTR(pp, &MUT NULL_tmp); SAFE_FREE(NULL_tmp);` | ✅ 编译过，**但签名仍跟 bep 不同**（caller 需要写 `release(&MUT c)` 而非 `release(&c)`，BSC 借用语法） |
-
-> 注意 `SAFE_SWAP_PTR` 在 `common/bsc_compat.h` 已经支持 OWNED 槽（参数类型 `T *OWNED NULLABLE *BORROW NONNULL`），能让"通过 *BORROW 释放对方 OWNED 槽"在 SAFE 区合法。技术上**可以**保持二级指针签名做 release——但调用语法必须改 BSC 化，bep 严格意义上仍变了。
-
-### 迁移策略（项目政策）
-
-撞到 C 二级指针 release / reset / "释放并置 NULL" 接口时：
-
-1. **不要在阶段 1（bep-preserving 翻译）里硬改**。任何能编过 BSC 的写法都至少改动调用现场语法（`&c` → `&MUT c`、外层加 BORROW 等），不存在严格 bep 保留方案。
-2. **找用户对话**确认这处接口是否可以延后再改、改的优先级、是否有外部调用方约束（共享库、跨模块 ABI、回调注册等）。
-3. **记录为阶段 2 任务**（接口设计调整阶段，可以打破 bep）。阶段 2 有两种推荐改法：
-   - **首选——改成一级 OWNED 入参**：`SAFE void release(T *OWNED NULLABLE p)`（C `free` 的字面对应）。调用方 `release(c);` 后 BSC 单函数内 move-tracking 自动接管 use-after-free 检查——比 C 运行时 `*pp = NULL` 强。**前提是**调用链下游不依赖"运行时检查 c 是否被释放"——BSC move-state 是单函数内分析，**不跨函数**。
-   - **次选——保留二级指针 + `SAFE_SWAP_PTR` 释放**：`SAFE void release(T *OWNED NULLABLE *BORROW pp)`，函数体用 `SAFE_SWAP_PTR(pp, &MUT NULL_tmp); SAFE_FREE(NULL_tmp);`。适合"调用链下游需要靠 NULL 值判断已释放"的场景（跨函数边界 BSC 不传 moved 状态，必须靠运行时 NULL）。
-4. **阶段 1 期间的占位**：保留原 C 签名 + 函数体整段 UNSAFE 包裹 + 头部 TODO 注释指向阶段 2 ticket。违反"UNSAFE 等级阶梯"，但**只在这条政策下被允许**作为临时态。
-
-> 这条政策覆盖所有"C 二级指针修改调用方 OWNED 槽"接口：release、reset、reassign、init-into-slot 等。
-
-> 一级签名 vs 二级签名的选择关键在**跨函数 release 状态传递**：单函数内用一级即可（move-tracking 给你最严格的静态保护）；跨函数需要让上游知道"已释放"时必须二级 + `SAFE_SWAP_PTR` 把 NULL 写进槽。
-
----
-
-## Common Mistakes
+> 通用 BSC 错误（修饰词位置、`malloc` 禁用、`SAFE`/`UNSAFE` 用法等）见 `bsc-common-mistakes`；这里只列**迁移工作流特有**的陷阱。
 
 | 错误 | 现象 | 修法 |
 |---|---|---|
-| 源码直接写 `_Owned`/`_Borrow`/`nullptr` | stdc 编译失败 | 用宏：`OWNED`/`BORROW`/`VOS_NULL_PTR` |
-| 头文件函数漏 `SAFE` | 调用方报 "calling unsafe function" | 头文件每个函数（含函数指针 typedef）加 `SAFE` |
-| 直接调 `malloc`/`free` | 违反项目约束 | `SAFE_MEMALLOC(T)` / `SAFE_FREE(p)` |
-| 跳过 stdc 验证 | 标准 C 工具链坏掉 | 阶段 6 双编译，缺一不可 |
+| 跳过 stdc 验证 | 标准 C 工具链坏掉、CI/静态分析失败 | 阶段 6 双编译，缺一不可 |
 | Sub-agent 自己跑编译 | 并发污染、告警归因混乱 | 只主 Agent 编译 |
 | 跳过阶段 2 直接清告警 | 告警在文件间反复横跳 | 头文件错时下游告警是症状不是根因 |
-| Bug 1 / Bug 2 模式 | double-free 或返回值错 | 拆临时变量 |
+| 跳过 preflight `add-safe.py` | 错误数严重低估真实工作量 | 函数体默认 UNSAFE，必须先批量加 `SAFE` |
 
 ---
 
