@@ -1,0 +1,1 @@
+../../../skills/bsc-initialization/SKILL.md

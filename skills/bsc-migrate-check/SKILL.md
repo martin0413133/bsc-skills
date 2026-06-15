@@ -9,9 +9,9 @@ description: "BiSheng C 迁移行为一致性审查。Use when users ask to chec
 
 **剔除修饰词后，代码行为必须和 bep 一致。**
 
-修饰词包括：`_Borrow`、`_Owned`、`&_Const`、`&_Mut`、`_Safe`、`_Unsafe`、`_Nullable`、`_Nonnull`、`_ArrayElem`
+修饰词包括：`BORROW`、`OWNED`、`&BSC_CONST`、`&MUT`、`SAFE`、`UNSAFE`、`NULLABLE`、`NONNULL`、`_ArrayElem`
 
-大写宏包括：`BORROW`、`OWNED`、`CONST`、`MUT`（非 BSC 下为空）
+大写宏包括：`BORROW`、`OWNED`、`BSC_CONST`、`MUT`（非 BSC 下为空）
 
 ## 类型互操作规则
 
@@ -19,31 +19,35 @@ description: "BiSheng C 迁移行为一致性审查。Use when users ask to chec
 
 | 场景 | 原因 | 解决方案 |
 |------|------|---------|
-| 全局变量 | `_Owned` 不能是全局变量 | 用裸指针 + `_Unsafe` |
-| 二级借用 | `T *_Borrow *_Borrow` 不合法 | 用裸指针 |
-| 通过二级指针释放 | `_Owned` 指针不能做指针算术 | 用裸指针 |
-| owned 数组 | `_Owned` 数组元素有析构限制 | 用裸指针或 `_Owned _ArrayElem` |
+| 全局变量 | `OWNED` 不能是全局变量 | 用裸指针 + `UNSAFE` |
+| 二级借用 | `T *BORROW *BORROW` 不合法 | 用裸指针 |
+| 通过二级指针释放 | `OWNED` 指针不能做指针算术 | 用裸指针 |
+| owned 数组 | `OWNED` 数组元素有析构限制 | 用裸指针或 `OWNED _ArrayElem` |
 
 ### 类型转换宏
 
-| 宏 | 底层实现 | 用途 |
+> 定义见 `common/bsc_compat.h`。所有宏的 `T` 都是**完整指针类型**（含 `*` 和 cv-限定符），例如 `int *`、`const char *`、`MyStruct *`。
+
+| 宏 | 底层实现（BSC 下） | 用途 |
 |----|---------|------|
-| `BORROW_CAST(T*, ptr)` | `(T *)&_Const *ptr` 或 `(T *)&_Mut *ptr` | 裸指针 → 借用 |
-| `GET_BORROW_FROM_PTR(T*, ptr)` | 从裸指针获取借用 | 从裸指针获取借用 |
-| `OWNED_INTO(ptr)` | `__move_to_raw(ptr)` | `_Owned` → 裸指针 |
-| `OWNED_FROM(ptr)` | `__take_from_raw(ptr)` | 裸指针 → `_Owned` |
-| `OWNED_ARRAY_INTO(ptr)` | `__move_array_to_raw(ptr)` | `_Owned _ArrayElem` → 裸指针 |
-| `OWNED_ARRAY_FROM(ptr)` | `__take_array_from_raw(ptr)` | 裸指针 → `_Owned _ArrayElem` |
+| `GET_BORROW_FROM_PTR(T, ptr)` | `_Unsafe((T _Borrow)(ptr))` | 裸指针 → 借用 |
+| `FROM_OWNED(T, ptr)` | `__move_to_raw(ptr)` | `OWNED` → 裸指针 |
+| `TO_OWNED(T, ptr)` | `__take_from_raw(ptr)` | 裸指针 → `OWNED` |
+| `FROM_OWNED_ARR(T, ptr)` | `__move_array_to_raw(ptr)` | `OWNED _ArrayElem` → 裸指针 |
+| `TO_OWNED_ARR(T, ptr)` | `__take_array_from_raw(ptr)` | 裸指针 → `OWNED _ArrayElem` |
+
+> **没有 `FROM_BORROW` 宏**。借用 → 裸指针必须显式 `UNSAFE { (T *)b }` 并写注释说明原因，强制审计点。
 
 ### 转换规则
 
 ```
-裸指针 ←→ _Owned 指针：必须用 TO_OWNED / FROM_OWNED（unsafe 区也不行直接 cast）
-裸指针 ←→ _Borrow 指针：必须用 TO_BORROW / FROM_BORROW
-_Owned 指针 → _Borrow 指针：隐式转换
-_Borrow 指针 → _Owned 指针：禁止
-_Owned _ArrayElem → _Borrow _ArrayElem：&MUT x[0]
-_Borrow _ArrayElem → _Owned _ArrayElem：禁止
+裸指针 ←→ OWNED 指针：必须用 TO_OWNED / FROM_OWNED（unsafe 区也不行直接 cast）
+裸指针 → BORROW 指针：用 GET_BORROW_FROM_PTR
+BORROW 指针 → 裸指针：UNSAFE { (T *)b } + 注释（无对应宏）
+OWNED 指针 → BORROW 指针：隐式转换
+BORROW 指针 → OWNED 指针：禁止
+OWNED _ArrayElem → BORROW _ArrayElem：&MUT x[0]
+BORROW _ArrayElem → OWNED _ArrayElem：禁止
 ```
 
 **类型转换速查表：**
@@ -54,38 +58,38 @@ _Borrow _ArrayElem → _Owned _ArrayElem：禁止
 | `BORROW` → `OWNED` | 直接赋值 | ❌ |
 | `OWNED_ARRAY` → `BORROW_ARRAY` | `&MUT x[0]` | ✅ |
 | `BORROW_ARRAY` → `OWNED_ARRAY` | 直接赋值 | ❌ |
-| 裸指针 → `OWNED` | `TO_OWNED(p)` | ✅ |
-| `OWNED` → 裸指针 | `FROM_OWNED(p)` | ✅ |
-| 裸指针 → `BORROW` | `TO_BORROW(T, p)` | ✅ |
-| `BORROW` → 裸指针 | `FROM_BORROW(T, p)` | ✅ |
+| 裸指针 → `OWNED` | `TO_OWNED(T, p)` | ✅ |
+| `OWNED` → 裸指针 | `FROM_OWNED(T, p)` | ✅ |
+| 裸指针 → `BORROW` | `GET_BORROW_FROM_PTR(T, p)` | ✅ |
+| `BORROW` → 裸指针 | `UNSAFE { raw = (T *)b; }` + 注释 | ⚠️ 无宏，须审计 |
 
 ### 常见迁移模式
 
 ```c
-// 1. 全局变量（BSC 不支持 _Owned 全局）
+// 1. 全局变量（BSC 不支持 OWNED 全局）
 int *g_ptr;                    // 原始
-int *_Owned g_ptr_bsc;         // 错误：_Owned 不能是全局
+int *OWNED g_ptr_bsc;         // 错误：OWNED 不能是全局
 int *g_ptr_bsc;                // 正确：用裸指针
 
 // 2. 二级指针释放
 void free_ptr(int **pp) {      // 原始
     free(*pp);
 }
-void free_ptr(int *_Owned *_Borrow pp) {  // 错误：二级借用
-    safe_free((void *_Owned)*pp);
+void free_ptr(int *OWNED *BORROW pp) {  // 错误：二级借用
+    SAFE_FREE(*pp);
 }
 void free_ptr(int **pp) {                  // 正确：用裸指针
-    _Unsafe { free(*pp); }
+    UNSAFE { free(*pp); }
 }
 
 // 3. 裸指针 ↔ Owned 转换
-int *_Owned p = safe_malloc(42);
-int *raw = OWNED_INTO(p);     // _Owned → 裸指针
-int *_Owned p2 = OWNED_FROM(raw);  // 裸指针 → _Owned
+int *OWNED NULLABLE p = SAFE_MEMALLOC(int);  // SAFE_MEMALLOC 返回 NULLABLE
+int *raw = FROM_OWNED(int *, p);              // OWNED → 裸指针
+int *OWNED p2 = TO_OWNED(int *, raw);         // 裸指针 → OWNED（如果你能保证 raw 非空）
 
 // 4. 裸指针 ↔ Borrow 转换
-int *raw = get_ptr();
-const int *_Borrow b = BORROW_CAST(const int *, raw);
+int *raw2 = get_ptr();
+const int *BORROW b = GET_BORROW_FROM_PTR(const int *, raw2);
 ```
 
 ## 工作流
@@ -100,19 +104,19 @@ const int *_Borrow b = BORROW_CAST(const int *, raw);
 ## 修改分类
 
 ### ✅ 安全（纯标注添加）
-- 只加了 `_Borrow`、`_Owned`、`&_Const`、`&_Mut` 等修饰词
-- 只加了 `BORROW`、`OWNED`、`CONST`、`MUT` 等宏
+- 只加了 `BORROW`、`OWNED`、`&BSC_CONST`、`&MUT` 等修饰词
+- 只加了 `BORROW`、`OWNED`、`BSC_CONST`、`MUT` 等宏
 - 没有改变控制流、函数调用、变量赋值
 
 ### ✅ 宏差异（命名差异）
-- `BORROW` vs `_Borrow` 这类命名差异
+- `BORROW` vs `BORROW` 这类命名差异
 - 裸代码相同，只是宏名不同
 
 ### ⚠️ 需要审视
-- `&x` 被替换为 `&_Const x` 或 `&_Mut x`（参数传递方式变了）
-- 指针类型从 raw 变成 `_Borrow`/`_Owned`（语义变了）
+- `&x` 被替换为 `&BSC_CONST x` 或 `&MUT x`（参数传递方式变了）
+- 指针类型从 raw 变成 `BORROW`/`OWNED`（语义变了）
 - 函数签名变化（参数/返回值类型变了）
-- 新增的 `_Safe`/`_Unsafe` 块
+- 新增的 `SAFE`/`UNSAFE` 块
 - 栈变量地址传递变成 borrow 创建
 
 ### ❌ 行为变更（必须修复）
@@ -128,7 +132,7 @@ const int *_Borrow b = BORROW_CAST(const int *, raw);
 
 ```
 1. 判断是否需要验证
-   - 大写宏修改（&x → &_Const x）→ 不需要验证（标准 C 下宏为空，行为一致）
+   - 大写宏修改（&x → &BSC_CONST x）→ 不需要验证（标准 C 下宏为空，行为一致）
    - 其他修改 → 需要验证
 2. 需要验证时：
    a. 记录当前状态（git stash 或备份）
@@ -148,10 +152,10 @@ const int *_Borrow b = BORROW_CAST(const int *, raw);
 
 | 修改类型 | 标准 C 行为 | BSC 行为 | 说明 |
 |---------|------------|---------|------|
-| `&x` → `&_Const x` | `&x`（宏为空） | `&_Const x` | 行为一致 |
-| `&x` → `&_Mut x` | `&x`（宏为空） | `&_Mut x` | 行为一致 |
-| `T *p` → `T *BORROW p` | `T *p`（宏为空） | `T *_Borrow p` | 行为一致 |
-| `T *p` → `T *OWNED p` | `T *p`（宏为空） | `T *_Owned p` | 行为一致 |
+| `&x` → `&BSC_CONST x` | `&x`（宏为空） | `&BSC_CONST x` | 行为一致 |
+| `&x` → `&MUT x` | `&x`（宏为空） | `&MUT x` | 行为一致 |
+| `T *p` → `T *BORROW p` | `T *p`（宏为空） | `T *BORROW p` | 行为一致 |
+| `T *p` → `T *OWNED p` | `T *p`（宏为空） | `T *OWNED p` | 行为一致 |
 
 ### 验证脚本
 
@@ -200,7 +204,7 @@ fi
 ## 变更描述
 - 文件: src/foo.c
 - 行号: L42
-- 变更: &x → &_Const x
+- 变更: &x → &BSC_CONST x
 
 ## 验证结果
 - 编译状态: 成功
@@ -208,7 +212,7 @@ fi
 - 操作: 已回退
 
 ## 问题分析
-该修改将 &x 替换为 &_Const x，改变了参数传递方式。
+该修改将 &x 替换为 &BSC_CONST x，改变了参数传递方式。
 编译告警清零说明修改是正确的，但需要确认语义是否符合预期。
 
 ## 修复补丁
@@ -216,7 +220,7 @@ fi
 +++ b/src/foo.c
 @@ -42 +42 @@
 -    bar(&x);
-+    bar(&_Const x);
++    bar(&BSC_CONST x);
 ```
 
 ## 使用方式
@@ -231,31 +235,31 @@ python scripts/diff-check.py bep/ migrated/
 
 ## 关键检查点
 
-### 1. `&x` → `&_Const x` / `&_Mut x`
+### 1. `&x` → `&BSC_CONST x` / `&MUT x`
 传递方式从 raw pointer 变成 borrow：
-- 原代码只读 → `&_Const` 安全
-- 原代码写入 → 必须用 `&_Mut`
+- 原代码只读 → `&BSC_CONST` 安全
+- 原代码写入 → 必须用 `&MUT`
 - 原代码做指针算术 → borrow 可能不兼容
 
-### 2. `T *` → `T *_Borrow`
+### 2. `T *` → `T *BORROW`
 指针语义变了：
 - 原代码如果 free 这个指针 → 现在不行了
 - 原代码如果做指针算术 → 现在可能报错
 
-### 3. `T *` → `T *_Owned`
+### 3. `T *` → `T *OWNED`
 所有权语义变了：
 - 原代码如果多次使用这个指针 → 现在只有一次
 - 原代码如果传递给多个函数 → 现在会转移所有权
 
-### 4. `malloc`/`free` → `safe_malloc`/`safe_free`
+### 4. `malloc`/`free` → `SAFE_MEMALLOC`/`SAFE_FREE`
 分配方式变了：
 - 检查释放时机是否一致
 - 检查多级指针释放顺序
 
-### 5. 新增的 `_Safe` 块
+### 5. 新增的 `SAFE` 块
 安全区约束：
-- 检查块内是否有原本需要 `_Unsafe` 的操作
-- 检查是否有 `&` 替换为 `&_Const`/`&_Mut`
+- 检查块内是否有原本需要 `UNSAFE` 的操作
+- 检查是否有 `&` 替换为 `&BSC_CONST`/`&MUT`
 
 ## 告警分类与对应 Skill
 
@@ -263,9 +267,9 @@ python scripts/diff-check.py bep/ migrated/
 
 | 告警关键词 | 对应 Skill | 说明 |
 |-----------|-----------|------|
-| `borrow`, `_Borrow`, `mut borrow` | `bsc-borrowing` | 借用规则问题 |
-| `ownership`, `_Owned`, `moved` | `bsc-migrate-check` | 所有权问题 |
-| `safe zone`, `&_Const`, `&_Mut` | `bsc-safe-zone` | 安全区规则 |
+| `borrow`, `BORROW`, `mut borrow` | `bsc-borrowing` | 借用规则问题 |
+| `ownership`, `OWNED`, `moved` | `bsc-migrate-check` | 所有权问题 |
+| `safe zone`, `&BSC_CONST`, `&MUT` | `bsc-safe-zone` | 安全区规则 |
 | `nullable`, `_Nullable` | `bsc-nullability` | 空指针规则 |
 | `init`, `uninitialized` | `bsc-initialization` | 初始化问题 |
 | 其他 | `bsc-common-mistakes` | 通用错误模式 |

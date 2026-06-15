@@ -1,6 +1,6 @@
 # Safe Zone Errors (BSC-E03xx)
 
-BSC's safe zone system (`_Safe` functions and blocks) restricts operations that could lead to undefined behavior. Code in a safe zone cannot perform unsafe casts, access union fields, use raw pointer arithmetic, or call unsafe functions.
+BSC's safe zone system (`SAFE` functions and blocks) restricts operations that could lead to undefined behavior. Code in a safe zone cannot perform unsafe casts, access union fields, use raw pointer arithmetic, or call unsafe functions.
 
 ---
 
@@ -11,22 +11,22 @@ BSC's safe zone system (`_Safe` functions and blocks) restricts operations that 
 **Message:** `<action> is forbidden in the safe zone`
 
 **Cause:**
-You performed an operation that BSC considers unsafe inside a `_Safe` function or block. Unsafe operations include raw pointer arithmetic, calling functions not marked `_Safe`, and certain type punning operations. These operations must be moved to an `_Unsafe` block.
+You performed an operation that BSC considers unsafe inside a `SAFE` function or block. Unsafe operations include raw pointer arithmetic, calling functions not marked `SAFE`, and certain type punning operations. These operations must be moved to an `UNSAFE` block.
 
 **Example (bad):**
 ```c
-_Safe void f(int *p) {
+SAFE void f(int *p) {
     p++;  // ERROR: pointer arithmetic is forbidden in the safe zone
 }
 ```
 
 **Fix:**
-- Wrap the unsafe operation in an `_Unsafe { }` block
+- Wrap the unsafe operation in an `UNSAFE { }` block
 - Refactor to use safe alternatives
 
 ```c
-_Safe void f_fixed(int *p) {
-    _Unsafe {
+SAFE void f_fixed(int *p) {
+    UNSAFE {
         p++;  // OK: explicitly marked as unsafe
     }
 }
@@ -40,25 +40,25 @@ _Safe void f_fixed(int *p) {
 
 **Diagnostic:** `err_safe_zone_decl`
 
-**Message:** `'_Safe'|'_Unsafe' can only appear before on function or statement or parenthesized expression`
+**Message:** `'SAFE'|'UNSAFE' can only appear before on function or statement or parenthesized expression`
 
 **Cause:**
-You placed `_Safe` or `_Unsafe` in a syntactically invalid position. These qualifiers can only appear on function declarations, before statements (as block qualifiers), or on parenthesized expressions.
+You placed `SAFE` or `UNSAFE` in a syntactically invalid position. These qualifiers can only appear on function declarations, before statements (as block qualifiers), or on parenthesized expressions.
 
 **Example (bad):**
 ```c
-int _Safe x = 5;  // ERROR: _Safe can only appear on function or statement
+int SAFE x = 5;  // ERROR: SAFE can only appear on function or statement
 ```
 
 **Fix:**
 - Move the qualifier to a valid position (function declaration or block statement)
 
 ```c
-_Safe void f() {   // OK: on function declaration
+SAFE void f() {   // OK: on function declaration
     // ...
 }
 void g() {
-    _Safe { /* ... */ }  // OK: on block statement
+    SAFE { /* ... */ }  // OK: on block statement
 }
 ```
 
@@ -68,27 +68,27 @@ void g() {
 
 **Diagnostic:** `err_union_member_access_in_safe_zone`
 
-**Message:** `access to union field is _Unsafe and requires _Unsafe block`
+**Message:** `access to union field is UNSAFE and requires UNSAFE block`
 
 **Cause:**
-Accessing a union member is inherently unsafe because unions allow type punning — reading a member that wasn't the last one written is undefined behavior. BSC requires union field access to be wrapped in an `_Unsafe` block.
+Accessing a union member is inherently unsafe because unions allow type punning — reading a member that wasn't the last one written is undefined behavior. BSC requires union field access to be wrapped in an `UNSAFE` block.
 
 **Example (bad):**
 ```c
 union Data { int i; float f; };
 
-_Safe void f(union Data *d) {
-    int x = d->i;  // ERROR: access to union field is _Unsafe
+SAFE void f(union Data *d) {
+    int x = d->i;  // ERROR: access to union field is UNSAFE
 }
 ```
 
 **Fix:**
-- Wrap the union access in an `_Unsafe` block
+- Wrap the union access in an `UNSAFE` block
 
 ```c
-_Safe void f_fixed(union Data *d) {
+SAFE void f_fixed(union Data *d) {
     int x;
-    _Unsafe { x = d->i; }  // OK
+    UNSAFE { x = d->i; }  // OK
 }
 ```
 
@@ -105,19 +105,19 @@ You performed an explicit type cast that BSC considers unsafe inside a safe zone
 
 **Example (bad):**
 ```c
-_Safe void f(void *p) {
+SAFE void f(void *p) {
     int *q = (int *)p;  // ERROR: conversion forbidden in safe zone
 }
 ```
 
 **Fix:**
-- Wrap the cast in an `_Unsafe` block
+- Wrap the cast in an `UNSAFE` block
 - Use a safer alternative (e.g., pass the correct pointer type)
 
 ```c
-_Safe void f_fixed(void *p) {
+SAFE void f_fixed(void *p) {
     int *q;
-    _Unsafe { q = (int *)p; }
+    UNSAFE { q = (int *)p; }
 }
 ```
 
@@ -136,18 +136,18 @@ An implicit type conversion that BSC considers unsafe occurred in a safe zone. U
 
 **Example (bad):**
 ```c
-_Safe void f(int *p, void (*callback)(void *)) {
+SAFE void f(int *p, void (*callback)(void *)) {
     callback(p);  // ERROR: implicit conversion from int* to void* is forbidden
 }
 ```
 
 **Fix:**
-- Use an explicit cast inside an `_Unsafe` block
+- Use an explicit cast inside an `UNSAFE` block
 - Change the function signature to accept the correct type
 
 ```c
-_Safe void f_fixed(int *p, void (*callback)(void *)) {
-    _Unsafe { callback((void *)p); }
+SAFE void f_fixed(int *p, void (*callback)(void *)) {
+    UNSAFE { callback((void *)p); }
 }
 ```
 
@@ -168,14 +168,14 @@ You attempted to convert between incompatible function pointer types. This is da
 ```c
 void foo(int x);
 
-_Safe void f() {
+SAFE void f() {
     void (*p)(float) = (void (*)(float))foo;  // ERROR: conversion forbidden
 }
 ```
 
 **Fix:**
 - Ensure function pointer types match exactly
-- Wrap in `_Unsafe` if the conversion is intentional and correct
+- Wrap in `UNSAFE` if the conversion is intentional and correct
 
 ---
 
@@ -183,20 +183,20 @@ _Safe void f() {
 
 **Diagnostic:** `err_safe_function`
 
-**Message:** `<operation> is forbidden in the _Safe function`
+**Message:** `<operation> is forbidden in the SAFE function`
 
 **Cause:**
-You performed a specific operation that is not allowed in a `_Safe` function. This is similar to BSC-E0301 but specifically targets function-level restrictions. Operations like inline assembly, `goto`, or calling `_Unsafe` functions are forbidden.
+You performed a specific operation that is not allowed in a `SAFE` function. This is similar to BSC-E0301 but specifically targets function-level restrictions. Operations like inline assembly, `goto`, or calling `UNSAFE` functions are forbidden.
 
 **Example (bad):**
 ```c
-_Safe void f() {
-    __asm__("nop");  // ERROR: inline assembly is forbidden in _Safe function
+SAFE void f() {
+    __asm__("nop");  // ERROR: inline assembly is forbidden in SAFE function
 }
 ```
 
 **Fix:**
-- Move the operation to an `_Unsafe` block within the function
+- Move the operation to an `UNSAFE` block within the function
 - Extract the unsafe operation into a separate non-safe function
 
 ---
@@ -212,7 +212,7 @@ Mutable global variables are a source of data races in concurrent programs. BSC'
 
 **Example (bad):**
 ```c
-_Safe {
+SAFE {
     int global_counter = 0;  // ERROR: mutable global not allowed in safe zone
 }
 ```
@@ -240,7 +240,7 @@ In BSC's safe zone, prefix/postfix `++` and `--` operators on pointers produce `
 
 **Example (bad):**
 ```c
-_Safe int f(int *p) {
+SAFE int f(int *p) {
     return (*p)++;  // ERROR: result of ++ cannot be used as return value in safe zone
 }
 ```
@@ -249,7 +249,7 @@ _Safe int f(int *p) {
 - Separate the increment from the return statement
 
 ```c
-_Safe int f_fixed(int *p) {
+SAFE int f_fixed(int *p) {
     int val = *p;
     (*p)++;
     return val;
@@ -262,15 +262,15 @@ _Safe int f_fixed(int *p) {
 
 **Diagnostic:** `err_bsc_generic_heterogeneous_redecl`
 
-**Message:** `generic function <name> cannot have both _Safe and _Unsafe declarations`
+**Message:** `generic function <name> cannot have both SAFE and UNSAFE declarations`
 
 **Cause:**
-A generic function was declared with both `_Safe` and `_Unsafe` variants, which is not allowed. Generic functions must have a single safety qualification.
+A generic function was declared with both `SAFE` and `UNSAFE` variants, which is not allowed. Generic functions must have a single safety qualification.
 
 **Example (bad):**
 ```c
-_Safe void process<T>(T *p);
-_Unsafe void process<T>(T *p);  // ERROR: cannot have both
+SAFE void process<T>(T *p);
+UNSAFE void process<T>(T *p);  // ERROR: cannot have both
 ```
 
 **Fix:**
@@ -283,13 +283,13 @@ _Unsafe void process<T>(T *p);  // ERROR: cannot have both
 
 **Diagnostic:** `err_bsc_incompatible_heterogeneous_redecl`
 
-**Message:** `function <name> has incompatible _Safe and _Unsafe declarations`
+**Message:** `function <name> has incompatible SAFE and UNSAFE declarations`
 
 **Cause:**
-A function has both `_Safe` and `_Unsafe` overloads, but their signatures are incompatible beyond the safety qualifier.
+A function has both `SAFE` and `UNSAFE` overloads, but their signatures are incompatible beyond the safety qualifier.
 
 **Fix:**
-- Ensure the `_Safe` and `_Unsafe` declarations have compatible parameter and return types
+- Ensure the `SAFE` and `UNSAFE` declarations have compatible parameter and return types
 
 ---
 
@@ -297,11 +297,11 @@ A function has both `_Safe` and `_Unsafe` overloads, but their signatures are in
 
 **Diagnostic:** `err_bsc_no_matching_heterogeneous_function`
 
-**Message:** `no matching function for call to <name>; argument types do not match any _Safe or _Unsafe declaration`
+**Message:** `no matching function for call to <name>; argument types do not match any SAFE or UNSAFE declaration`
 
 **Cause:**
-You called a function that has `_Safe`/`_Unsafe` overloads, but the provided arguments don't match any of the declared variants.
+You called a function that has `SAFE`/`UNSAFE` overloads, but the provided arguments don't match any of the declared variants.
 
 **Fix:**
-- Check the function's declared parameter types for both the `_Safe` and `_Unsafe` variants
+- Check the function's declared parameter types for both the `SAFE` and `UNSAFE` variants
 - Adjust argument types to match one of the declarations

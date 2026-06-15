@@ -193,20 +193,21 @@ def main():
         reports.append(report)
         print_report(report, str(a), str(b))
     elif a.is_dir() and b.is_dir():
-        # 目录模式：按文件名匹配
-        for f in sorted(a.glob('*.c')):
-            mig = b / f.name
-            if mig.exists():
-                report = diff_files(str(f), str(mig))
-                reports.append(report)
-                print_report(report, str(f), str(mig))
-
-        for f in sorted(a.glob('*.h')):
-            mig = b / f.name
-            if mig.exists():
-                report = diff_files(str(f), str(mig))
-                reports.append(report)
-                print_report(report, str(f), str(mig))
+        # 目录模式：递归按相对路径匹配（real-world 项目都有 src/, include/ 等子目录）
+        # 跳过常见生成目录避免噪音
+        SKIP = {'build', 'build-cmake', 'build-meson', 'build-scons',
+                '.git', '.svn', 'node_modules', 'cmake-build-debug',
+                'cmake-build-release', 'out', 'dist'}
+        for ext in ('*.c', '*.h'):
+            for f in sorted(a.rglob(ext)):
+                if any(part in SKIP for part in f.parts):
+                    continue
+                rel = f.relative_to(a)
+                mig = b / rel
+                if mig.exists():
+                    report = diff_files(str(f), str(mig))
+                    reports.append(report)
+                    print_report(report, str(f), str(mig))
     else:
         print(f"错误：{a} 或 {b} 不存在")
         sys.exit(1)

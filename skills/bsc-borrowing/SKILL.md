@@ -134,7 +134,7 @@ Uses that extend NLL: function calls `use(p)`, `return p`, dereference `*p`, mem
 - **Between `OWNED` and `BORROW`**: C-style casts in either direction are **forbidden**
 - **Between mutable and immutable borrows**: explicit cast is forbidden. Mutable→immutable is implicit (compiler inserts `&BSC_CONST *`); the reverse is never allowed
 - **`T *BORROW _ArrayElem` → `T *BORROW`**: allowed as an implicit conversion (equivalent to "re-borrow at the current element, dropping array-iteration semantics"). The reverse `T *BORROW` → `T *BORROW _ArrayElem` is forbidden
-- **Implicit `_Bool` conversion**: `BORROW _Nullable` pointers can be used in conditions
+- **Implicit `_Bool` conversion**: `BORROW NULLABLE` pointers can be used in conditions
 
 ## 8. Additional Rules
 
@@ -148,7 +148,7 @@ Uses that extend NLL: function calls `use(p)`, `return p`, dereference `*p`, mem
 
 ```c
 struct vec {
-    int *OWNED_ARRAY _Nullable items;
+    int *OWNED_ARRAY NULLABLE items;
     size_t len;
     size_t cap;
 };

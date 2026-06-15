@@ -215,11 +215,26 @@ def main():
         print_report(issues)
     else:
         all_issues = []
-        for pattern in sys.argv[1:]:
-            for f in Path('.').glob(pattern):
+        for arg in sys.argv[1:]:
+            p = Path(arg)
+            # 三种入参：文件、目录、glob 模式（相对或绝对）
+            if p.is_file():
+                all_issues.extend(analyze_header(str(p)))
+                continue
+            if p.is_dir():
+                for f in sorted(p.rglob('*.h')):
+                    if f.is_file():
+                        all_issues.extend(analyze_header(str(f)))
+                continue
+            # glob: 分离基目录 + 相对模式
+            anchor = Path(p.anchor) if p.is_absolute() else Path('.')
+            try:
+                rel = p.relative_to(anchor) if p.is_absolute() else p
+            except ValueError:
+                rel = p
+            for f in anchor.glob(str(rel)):
                 if f.is_file():
-                    issues = analyze_header(str(f))
-                    all_issues.extend(issues)
+                    all_issues.extend(analyze_header(str(f)))
 
         print_report(all_issues)
 

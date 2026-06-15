@@ -24,8 +24,8 @@
 
 ```c
 // GOOD — 全局变量场景，注释清晰
-// UNSAFE: 全局变量不支持 _Owned
-static MyStruct *_Owned g_instance = VOS_NULL_PTR;
+// UNSAFE: 全局变量不支持 OWNED
+static MyStruct *OWNED g_instance = VOS_NULL_PTR;
 
 // GOOD — 二级指针释放场景
 // UNSAFE: 通过二级指针释放，BSC 不支持

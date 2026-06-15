@@ -1,0 +1,34 @@
+# BSC Project — Per-Project Info
+
+This file is **per-project** (not symlinked). Edit it to describe how to compile
+and verify BiSheng C code in **this** project. The shared CLAUDE.md / AGENTS.md
+delegates compile-command details to this file, so keep it accurate.
+
+## BSC Project Compile Command
+
+**[FILL IN: how to compile and verify BSC files in THIS project]**
+
+Replace this block with your project's specifics. Examples:
+
+```
+Compiler: /path/to/bsc/bin/clang   (NOT system clang — BSC needs a custom build)
+Includes: -I/path/to/libcbs/src -I./include
+Verify:   make check-file FILE=<file>
+    # or: /path/to/bsc/bin/clang -I<includes> -x bsc <file> -fsyntax-only
+```
+
+If this section still says `[FILL IN: ...]`, **ASK the user** for the project's
+compile command before writing or editing any BSC code. The generic
+`clang <file> -fsyntax-only` will fail for most projects (wrong compiler,
+missing include flags).
+
+## Code Verification
+
+After writing or editing any BSC code (`.c`/`.h` compiled with `-xbsc`), run
+the project's verify command from the section above. Fix all compiler errors
+before reporting the task complete.
+
+## Project Notes (optional)
+
+Anything else that's specific to THIS project: known UNSAFE whitelist, paths to
+shared headers, conventions that diverge from the BSC defaults, etc.

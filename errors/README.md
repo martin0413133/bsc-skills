@@ -10,11 +10,11 @@ BSC errors use the format `BSC-Exxxx` (errors) and `BSC-Wxxxx` (warnings), group
 |-------|----------|-----|
 | BSC-E01xx | [Ownership](ownership.md) | Use-after-move, uninitialized, assign, cast, memory leak |
 | BSC-E02xx | [Borrow Checking](borrow.md) | Lifetime, multiple borrows, assign-while-borrowed |
-| BSC-E03xx | [Safe Zone](safe-zone.md) | Forbidden operations in `_Safe` functions/blocks |
+| BSC-E03xx | [Safe Zone](safe-zone.md) | Forbidden operations in `SAFE` functions/blocks |
 | BSC-E04xx | [Nullability](nullability.md) | Deref/pass/return/cast nullable pointers |
 | BSC-E05xx | [Traits](traits.md) | Undefined traits, unimplemented functions, type conflicts |
 | BSC-E06xx | [Owned Struct / Destructor](owned-struct.md) | Struct tags, destructors, member issues |
-| BSC-E07xx | [Type System](type-system.md) | `_Owned`/`_Borrow` qualifier conflicts, incompatible casts |
+| BSC-E07xx | [Type System](type-system.md) | `OWNED`/`BORROW` qualifier conflicts, incompatible casts |
 | BSC-E08xx | [Async](async.md) | `_Async`/`_Await` usage |
 | BSC-E09xx | [Generics / Constexpr](generics-constexpr.md) | Generic function issues, constexpr limitations |
 | BSC-E10xx | Parse-level | BSC-specific syntax errors |

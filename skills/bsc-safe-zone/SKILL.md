@@ -90,16 +90,16 @@ In `SAFE` zones:
 | `T *OWNED` → `void *OWNED` | OK (explicit cast) | OK |
 | `void *OWNED` → `T *OWNED` | Forbidden in `SAFE`; in `UNSAFE`, allowed but the resulting struct's inner `OWNED` members do NOT own anything | OK (explicit cast, same caveat) |
 | `T *OWNED` ↔ `T *OWNED _ArrayElem` (C cast) | Forbidden — these are distinct categories; use `SAFE_MEMALLOC_ARR(T, n)` / `TO_OWNED_ARR(T, p)` | Forbidden |
-| `T *OWNED` → raw `T *` | Forbidden — use `__move_to_raw` | Forbidden — use `__move_to_raw` |
-| `T *OWNED _ArrayElem` → raw `T *` | Forbidden — use `__move_array_to_raw` | Forbidden — use `__move_array_to_raw` |
+| `T *OWNED` → raw `T *` | Forbidden — use `FROM_OWNED(T, p)` | Forbidden — use `FROM_OWNED(T, p)` |
+| `T *OWNED _ArrayElem` → raw `T *` | Forbidden — use `FROM_OWNED_ARR(T, p)` | Forbidden — use `FROM_OWNED_ARR(T, p)` |
 | `fn(A *BORROW)` → `fn(B *BORROW)` (fn-ptr cast) | Forbidden in heterogeneous `SAFE`/`UNSAFE` declarations — use trampoline pattern | Forbidden in heterogeneous declarations — use trampoline pattern |
 
 **The void-borrow two-step cast** is the canonical pattern for casting between unrelated struct pointer types inside a `SAFE` function (e.g. vtable trampolines):
 
 ```c
 /* Goal: cast public_t *BORROW → private_t *BORROW */
-private_t *BORROW _Nonnull this = UNSAFE(
-    (private_t *BORROW _Nonnull)(void *BORROW _Nonnull)self);
+private_t *BORROW NONNULL this = UNSAFE(
+    (private_t *BORROW NONNULL)(void *BORROW NONNULL)self);
 ```
 
 - Step 1: `public_t *BORROW → void *BORROW` — implicit, allowed in `SAFE`.
@@ -178,13 +178,19 @@ struct config c = { .name = name, .path = SAFE_MEMALLOC(char), .ok = 0 };
 **B — `SAFE_SWAP_PTR` for post-construction replacement** (from `common/bsc_compat.h`):
 
 ```c
-char *OWNED newname = build_name();
-SAFE_SWAP_PTR(c.name, newname);
+char *OWNED NULLABLE newname = build_name();
+SAFE_SWAP_PTR(&MUT c.name, &MUT newname);
 // swaps in place; old value lands in `newname` and is freed at scope end
+SAFE_FREE(newname);
 ```
 
-`SAFE_SWAP_PTR(left, right)` exchanges two owned pointers without a direct
-assignment statement, which the safe-zone rules permit.
+`SAFE_SWAP_PTR(left, right)` exchanges two `T *OWNED NULLABLE` slots without a
+direct assignment statement, which the safe-zone rules permit. Both arguments
+must be `&MUT` borrows (the macro internally takes `*BORROW`), and the slot
+type must be `*OWNED NULLABLE`—`*OWNED` (nonnull) fields/locals don't match
+because `SAFE_MEMALLOC`/`build_name`-style sources return NULLABLE. Make
+the field NULLABLE if you intend to use this pattern, then `c.name` lives
+as `char *OWNED NULLABLE` throughout the struct's lifetime.
 
 ### Increment/decrement (`++`/`--`)
 `++` and `--` are **allowed**, but their result type is `void`. You can use them as standalone statements, but you cannot use the expression's value.

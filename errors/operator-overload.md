@@ -52,8 +52,8 @@ int operator_add(int a, int b) {  // ERROR: must be struct/enum pointer type
 ```c
 struct Vec2 { int x; int y; };
 
-struct Vec2 *_Owned operator_add(struct Vec2 *a, struct Vec2 *b) {  // OK
-    struct Vec2 *_Owned result = safe_malloc<struct Vec2>((struct Vec2){ .x = 0, .y = 0 });
+struct Vec2 *OWNED operator_add(struct Vec2 *a, struct Vec2 *b) {  // OK
+    struct Vec2 *OWNED result = safe_malloc<struct Vec2>((struct Vec2){ .x = 0, .y = 0 });
     result->x = a->x + b->x;
     result->y = a->y + b->y;
     return result;

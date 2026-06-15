@@ -11,7 +11,7 @@ porting existing C.
 
 > **本次迁移不使用以下 BSC 特性**：`OWNED struct`（含 `_Public:` / `_Private:` 可见性、`~Name(this)` 析构、`Type::method` 成员函数）、业务代码中的泛型（`<T>`、`Vec<T>`、`String`、`Option<T>`、`Box<T>`、`Rc<T>`、`JSON_Object` 等；泛型仅允许在 `common/bsc_compat.h` 的内部 inline 函数中使用）、Trait（`_Trait` / `_Impl`）、以及 `BORROW` 作 struct 字段。
 >
-> 本文档保留它们的设计讨论仅作背景；任何代码示例若涉及这些特性，请在自己项目中改写为**普通 `struct` + 手写 `release` 函数 / 普通自由函数 / 具体类型**等价形式（例如 `Vec<T>` → `T *OWNED_ARRAY _Nullable items + size_t len`；`String` → `char *OWNED`；`Type::method(obj, x)` → `type_method(obj, x)`）。
+> 本文档保留它们的设计讨论仅作背景；任何代码示例若涉及这些特性，请在自己项目中改写为**普通 `struct` + 手写 `release` 函数 / 普通自由函数 / 具体类型**等价形式（例如 `Vec<T>` → `T *OWNED_ARRAY NULLABLE items + size_t len`；`String` → `char *OWNED`；`Type::method(obj, x)` → `type_method(obj, x)`）。
 >
 > 标记为 **(本次迁移不使用)** 的小节仅供理解 BSC 语法本身，不要在迁移项目里照抄。
 
@@ -71,7 +71,7 @@ SAFE struct Config config_from_file(const char *BORROW path);  // medium, owned 
 
 **Return `T *OWNED` when:**
 - The type is **large** — pointer-move is `O(1)`, value-move copies bytes.
-- The result may be **null** (`T *OWNED _Nullable`) — value types can't naturally
+- The result may be **null** (`T *OWNED NULLABLE`) — value types can't naturally
   represent absence without an extra "has value" flag.
 - The result will be **stored in a container of pointers** (e.g. a node array of
   `struct Node *OWNED` for graph/tree nodes — recursive types can't be value-stored).
@@ -80,7 +80,7 @@ SAFE struct Config config_from_file(const char *BORROW path);  // medium, owned 
 
 ```c
 SAFE struct Buffer *OWNED buffer_with_capacity(size_t mb);             // large
-SAFE struct Node *OWNED _Nullable tree_find(struct Tree *BORROW t, Key k);  // may be absent
+SAFE struct Node *OWNED NULLABLE tree_find(struct Tree *BORROW t, Key k);  // may be absent
 ```
 
 **Reality check:** real codebases mix both. A `parse_file` function might return a
@@ -141,7 +141,7 @@ BSC 原生支持 `OWNED struct` 的析构函数（`~Name(this)` 在作用域退�
 ```c
 struct Config {
     char *OWNED name;
-    int  *OWNED_ARRAY _Nullable values;
+    int  *OWNED_ARRAY NULLABLE values;
     size_t values_len;
 };
 
@@ -171,38 +171,38 @@ BSC's model doesn't match reality:
   `UNSAFE` 缝)
 - **Performance-critical hot paths** (where the checker would force unnecessary clones)
 
-Lookups that may miss are **not** a seam — return `T *BORROW _Nullable` (compile-time
+Lookups that may miss are **not** a seam — return `T *BORROW NULLABLE` (compile-time
 nullability tracking keeps the call site `SAFE`). See Rule 8.
 
 Never put the seam in the middle of business logic.
 
-### Rule 8 — Prefer `_Nonnull`; reach for `_Nullable` only when "absent" is real
+### Rule 8 — Prefer `NONNULL`; reach for `NULLABLE` only when "absent" is real
 
-`OWNED` and `BORROW` default to `_Nonnull`. Keep them that way unless the API genuinely
-has a no-result/optional/absent case to represent. `_Nullable` forces every use site to
+`OWNED` and `BORROW` default to `NONNULL`. Keep them that way unless the API genuinely
+has a no-result/optional/absent case to represent. `NULLABLE` forces every use site to
 null-check before deref — choosing it when the pointer is never actually null just adds
 caller burden for no benefit.
 
-**Keep default `_Nonnull`** when:
+**Keep default `NONNULL`** when:
 - The parameter is required (no "absent input" case)
 - The return is always produced when the function returns successfully
 - The struct field is always populated after construction
 
-**Reach for `_Nullable`** when:
-- Allocation may fail and you surface that: `T *OWNED _Nullable try_alloc(size_t)`
-- Cleanup paths hold a pointer that may not have been set: `Node *OWNED _Nullable item = VOS_NULL_PTR;`
+**Reach for `NULLABLE`** when:
+- Allocation may fail and you surface that: `T *OWNED NULLABLE try_alloc(size_t)`
+- Cleanup paths hold a pointer that may not have been set: `Node *OWNED NULLABLE item = VOS_NULL_PTR;`
 - A struct field is legitimately optional
-- A setter accepts "clear" as a valid input: `void set_cache(Cache *OWNED _Nullable c)`
+- A setter accepts "clear" as a valid input: `void set_cache(Cache *OWNED NULLABLE c)`
 
 ```c
 // GOOD — Nonnull by default; caller doesn't null-check
 SAFE void render(const Canvas *BORROW c, const Frame *BORROW f);
 
 // GOOD — allocation may fail, nullable surfaces it
-SAFE Buffer *OWNED _Nullable try_create_buffer(size_t n);
+SAFE Buffer *OWNED NULLABLE try_create_buffer(size_t n);
 
-// BAD — declared _Nullable out of caution; callers null-check for no reason
-SAFE void render(const Canvas *BORROW _Nullable c, const Frame *BORROW _Nullable f);
+// BAD — declared NULLABLE out of caution; callers null-check for no reason
+SAFE void render(const Canvas *BORROW NULLABLE c, const Frame *BORROW NULLABLE f);
 ```
 
 Changing a pointer's nullability (Nonnull ↔ Nullable) on an existing API is a **breaking
@@ -222,7 +222,7 @@ change** — every caller's null-check assumption shifts. Decide at design time,
 |---|---|
 | 纯数据，无堆指针、无资源 | Plain `struct`（按值传递） |
 | 含堆内存字段（`*OWNED` / `*OWNED_ARRAY` / 其他需要 release 的字段） | Plain `struct` + `OWNED` 字段 + 手写 `name_release()` |
-| 进程级共享只读状态（worker 线程读取） | `SAFE_MEMALLOC` 出来后 `__move_to_raw` 转裸指针，放进 context（见 §4） |
+| 进程级共享只读状态（worker 线程读取） | `SAFE_MEMALLOC` 出来后 `FROM_OWNED(T, p)` 转裸指针，放进 context（见 §4） |
 
 **不需要动态分发**：业务代码不使用 `_Trait`。若需多种"变体"，用 tag 字段 + 联合的等价替代（见下文 "Replacing C unions"）。
 
@@ -232,7 +232,7 @@ C unions 让 `double`、`char*` 等共用一块存储槽。BSC 里 union 不能�
 release 函数也无法知道当前激活的是哪个变体。
 
 **唯一选项（本次迁移）：tagged struct** — 所有字段并存，由 `kind` 标签字段区分激活变体；
-`name_release()` 内部按 `kind` 释放对应的 `OWNED` 字段，未激活字段保持 `_Nullable` 为
+`name_release()` 内部按 `kind` 释放对应的 `OWNED` 字段，未激活字段保持 `NULLABLE` 为
 `VOS_NULL_PTR`。简单、所有权清晰，代价是内存占用偏大。
 
 ```c
@@ -240,11 +240,11 @@ enum ValueKind { VK_NUM, VK_STR };
 struct Value {
     enum ValueKind kind;
     double num;                       /* VK_NUM 时有效 */
-    char *OWNED _Nullable str;        /* VK_STR 时有效，否则为 VOS_NULL_PTR */
+    char *OWNED NULLABLE str;        /* VK_STR 时有效，否则为 VOS_NULL_PTR */
 };
 
 SAFE void value_release(struct Value *OWNED v) {
-    SAFE_FREE(v->str);   /* 宏对 _Nullable 安全 */
+    SAFE_FREE(v->str);   /* 宏对 NULLABLE 安全 */
     SAFE_FREE(v);
 }
 ```
@@ -357,7 +357,7 @@ freed?** Then make the types reflect the answer.
 ```c
 // Owner: the struct. Lifetime: with the struct. Freed: by cache_release().
 struct Cache {
-    struct Entry *OWNED_ARRAY _Nullable entries;
+    struct Entry *OWNED_ARRAY NULLABLE entries;
     size_t                              len;
     size_t                              cap;
 };
@@ -393,10 +393,10 @@ BSC is single-owner by default。本次迁移**不使用** `Rc<T>` / `Box<T>` �
 有引用计数也无济于事（跨线程难）。改用裸指针 + 共享 context 的模式：
 
 1. Heap-allocate with `SAFE_MEMALLOC(T)` to get a stable address.
-2. Call `__move_to_raw` inside an `UNSAFE` block to transfer ownership to a raw pointer.
+2. Call `FROM_OWNED(T, p)` inside an `UNSAFE` block to transfer ownership to a raw pointer.
    No destructor will run on it — this is an intentional process-lifetime allocation.
    Document it.
-3. Store the raw pointer as `const T* _Nonnull` in a plain (non-`OWNED`) shared context
+3. Store the raw pointer as `const T* NONNULL` in a plain (non-`OWNED`) shared context
    struct passed to each thread.
 4. Cross the thread boundary only with plain copy types (`int` fds, indices). Never pass
    `BORROW` or `OWNED` pointers across threads. `BORROW → raw` is **forbidden in both
@@ -412,19 +412,19 @@ Router *OWNED rtp  = SAFE_MEMALLOC(Router);
 
 // Intentional process-lifetime allocation — no paired free.
 static struct ServerCtx ctx;
-ctx.config = (const Config* _Nonnull)__move_to_raw(cfgp);
-ctx.router = (const Router* _Nonnull)__move_to_raw(rtp);
+ctx.config = (const Config* NONNULL)FROM_OWNED(Config *, cfgp);
+ctx.router = (const Router* NONNULL)FROM_OWNED(Router *, rtp);
 
 // Worker threads reconstruct a BORROW from the raw pointer:
-SAFE void worker(int fd, void* _Nonnull ctx_raw) {
+SAFE void worker(int fd, void* NONNULL ctx_raw) {
     struct ServerCtx* ctx = UNSAFE((struct ServerCtx*)ctx_raw);
     const Config* BORROW cfg = UNSAFE(&BSC_CONST *(ctx->config));
     ...
 }
 ```
 
-The explicit `(const T* _Nonnull)` cast is required when assigning into a `_Nonnull`-typed
-field, because `__move_to_raw` returns a nullable raw pointer and the field's declared type
+The explicit `(const T* NONNULL)` cast is required when assigning into a `NONNULL`-typed
+field, because `FROM_OWNED` returns a nullable raw pointer and the field's declared type
 enforces nonnull. The `ServerCtx` struct itself must be `static` (or heap-allocated) so its
 address remains valid after the setup function returns.
 
@@ -458,7 +458,7 @@ Totally legitimate when:
 
 - You need `printf`/`puts` (formatted output is considered unsafe in BSC)
 - You're doing pointer arithmetic over a known-safe buffer (e.g. iterating a `char *OWNED_ARRAY`)
-- You're casting between `OWNED` and raw for `__take_from_raw` / `__move_to_raw` (C FFI)
+- You're casting between `OWNED` and raw for `TO_OWNED(T, p)` / `FROM_OWNED(T, p)` (C FFI)
 
 Not legitimate for:
 
@@ -483,7 +483,7 @@ Fix: split into smaller structs composed via `OWNED` fields. Release functions c
 Symptom: a lookup returns `T*` (raw) instead of `T *BORROW`, forcing callers into
 `UNSAFE` just to use it.
 Fix: if the function always succeeds, return `T *BORROW`. If it can fail, return
-`T *BORROW _Nullable` — compile-time nullability tracking keeps callers `SAFE` while
+`T *BORROW NULLABLE` — compile-time nullability tracking keeps callers `SAFE` while
 representing the miss case.
 
 ### Anti-pattern: release function that does too much
@@ -513,7 +513,7 @@ struct KVEntry {
 };
 
 struct KVStore {
-    struct KVEntry *OWNED_ARRAY _Nullable entries;
+    struct KVEntry *OWNED_ARRAY NULLABLE entries;
     size_t                                len;
     size_t                                cap;
 };
@@ -523,7 +523,7 @@ SAFE void               kvstore_release(struct KVStore *OWNED self);
 
 SAFE void   kvstore_set(struct KVStore *BORROW self,
                         char *OWNED key, char *OWNED value);  /* 消费 key/value */
-SAFE const char *BORROW _Nullable
+SAFE const char *BORROW NULLABLE
             kvstore_get(const struct KVStore *BORROW self,
                         const char *BORROW key);
 SAFE size_t kvstore_len(const struct KVStore *BORROW self);

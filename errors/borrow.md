@@ -21,7 +21,7 @@ must not outlive the value it borrows from.
 **Message:** `cannot assign to '%0' because it is borrowed`
 
 **Cause:**
-You attempted to write to a variable while an outstanding borrow (via a `_Borrow`
+You attempted to write to a variable while an outstanding borrow (via a `BORROW`
 pointer) still exists. The borrow guarantees the pointed-to value will not change
 for the lifetime of the borrow. Assigning through the original name would violate
 that guarantee and could cause the borrower to observe unexpected mutations.
@@ -31,7 +31,7 @@ that guarantee and could cause the borrower to observe unexpected mutations.
 ```c
 void f(void) {
     int x = 10;
-    const int *_Borrow bp = &_Const x;  // immutable borrow of x
+    const int *BORROW bp = &BSC_CONST x;  // immutable borrow of x
     x = 20;          // ERROR: cannot assign to 'x' because it is borrowed
     printf("%d", *bp);
 }
@@ -45,7 +45,7 @@ void f(void) {
 void f(void) {
     int x = 10;
     {
-        const int *_Borrow bp = &_Const x;
+        const int *BORROW bp = &BSC_CONST x;
         printf("%d", *bp);
     }
     x = 20;  // OK: borrow has ended
@@ -63,7 +63,7 @@ void f(void) {
 **Message:** `cannot move out of '%0' because it is borrowed`
 
 **Cause:**
-Moving an `_Owned` value transfers ownership and invalidates the source. If any
+Moving an `OWNED` value transfers ownership and invalidates the source. If any
 borrow exists that points into that value, the move would leave the borrow dangling.
 BSC prohibits moves while any borrow (mutable or immutable) is active on the value.
 
@@ -71,9 +71,9 @@ BSC prohibits moves while any borrow (mutable or immutable) is active on the val
 
 ```c
 void f(void) {
-    int *_Owned p = safe_malloc<int>(42);
-    const int *_Borrow bp = &_Const *p;
-    int *_Owned q = p;   // ERROR: cannot move out of 'p' because it is borrowed
+    int *OWNED p = safe_malloc<int>(42);
+    const int *BORROW bp = &BSC_CONST *p;
+    int *OWNED q = p;   // ERROR: cannot move out of 'p' because it is borrowed
     printf("%d", *bp);
 }
 ```
@@ -84,12 +84,12 @@ void f(void) {
 
 ```c
 void f(void) {
-    int *_Owned p = safe_malloc<int>(42);
+    int *OWNED p = safe_malloc<int>(42);
     {
-        const int *_Borrow bp = &_Const *p;
+        const int *BORROW bp = &BSC_CONST *p;
         printf("%d", *bp);
     }
-    int *_Owned q = p;  // OK: borrow has ended
+    int *OWNED q = p;  // OK: borrow has ended
     free_owned<int>(q);
 }
 ```
@@ -115,7 +115,7 @@ observing partially updated state.
 ```c
 void f(void) {
     int x = 5;
-    int *_Borrow mp = &_Mut x;  // mutable borrow of x
+    int *BORROW mp = &MUT x;  // mutable borrow of x
     int y = x;       // ERROR: cannot use 'x' because it was mutably borrowed
     *mp = 10;
 }
@@ -128,7 +128,7 @@ void f(void) {
 ```c
 void f(void) {
     int x = 5;
-    int *_Borrow mp = &_Mut x;
+    int *BORROW mp = &MUT x;
     int y = *mp;     // OK: read through the borrow
     *mp = 10;
 }
@@ -154,8 +154,8 @@ in concurrent code and undefined behavior even in single-threaded code.
 ```c
 void f(void) {
     int x = 1;
-    int *_Borrow m1 = &_Mut x;
-    int *_Borrow m2 = &_Mut x;  // ERROR: cannot borrow 'x' as mutable more than once
+    int *BORROW m1 = &MUT x;
+    int *BORROW m2 = &MUT x;  // ERROR: cannot borrow 'x' as mutable more than once
     *m1 = 2;
     *m2 = 3;
 }
@@ -169,11 +169,11 @@ void f(void) {
 void f(void) {
     int x = 1;
     {
-        int *_Borrow m1 = &_Mut x;
+        int *BORROW m1 = &MUT x;
         *m1 = 2;
     }
     {
-        int *_Borrow m2 = &_Mut x;
+        int *BORROW m2 = &MUT x;
         *m2 = 3;
     }
 }
@@ -199,8 +199,8 @@ observing the value through a second path, violating exclusivity.
 ```c
 void f(void) {
     int x = 1;
-    int *_Borrow mp = &_Mut x;
-    const int *_Borrow bp = &_Const x;  // ERROR: cannot borrow 'x' as immutable
+    int *BORROW mp = &MUT x;
+    const int *BORROW bp = &BSC_CONST x;  // ERROR: cannot borrow 'x' as immutable
                                          //        because it is also borrowed as mutable
     *mp = 2;
     printf("%d", *bp);
@@ -215,10 +215,10 @@ void f(void) {
 void f(void) {
     int x = 1;
     {
-        int *_Borrow mp = &_Mut x;
+        int *BORROW mp = &MUT x;
         *mp = 2;
     }
-    const int *_Borrow bp = &_Const x;  // OK: mutable borrow has ended
+    const int *BORROW bp = &BSC_CONST x;  // OK: mutable borrow has ended
     printf("%d", *bp);
 }
 ```
@@ -243,8 +243,8 @@ a mutable borrow could modify it and break that expectation.
 ```c
 void f(void) {
     int x = 1;
-    const int *_Borrow bp = &_Const x;
-    int *_Borrow mp = &_Mut x;  // ERROR: cannot borrow 'x' as mutable
+    const int *BORROW bp = &BSC_CONST x;
+    int *BORROW mp = &MUT x;  // ERROR: cannot borrow 'x' as mutable
                                  //        because it is also borrowed as immutable
     *mp = 2;
     printf("%d", *bp);
@@ -259,10 +259,10 @@ void f(void) {
 void f(void) {
     int x = 1;
     {
-        const int *_Borrow bp = &_Const x;
+        const int *BORROW bp = &BSC_CONST x;
         printf("%d", *bp);
     }
-    int *_Borrow mp = &_Mut x;  // OK: immutable borrow has ended
+    int *BORROW mp = &MUT x;  // OK: immutable borrow has ended
     *mp = 2;
 }
 ```
@@ -282,7 +282,7 @@ void f(void) {
 **Message:** `cannot return reference to local variable '%0'`
 
 **Cause:**
-Local variables are destroyed when the function returns. Returning a `_Borrow`
+Local variables are destroyed when the function returns. Returning a `BORROW`
 pointer to a local variable would create a dangling pointer: the caller would
 receive a reference to memory that is no longer valid. BSC detects this at compile
 time and rejects it.
@@ -290,20 +290,20 @@ time and rejects it.
 **Example (bad):**
 
 ```c
-const int *_Borrow bad(void) {
+const int *BORROW bad(void) {
     int x = 42;
-    return &_Const x;  // ERROR: cannot return reference to local variable 'x'
+    return &BSC_CONST x;  // ERROR: cannot return reference to local variable 'x'
 }
 ```
 
 **Fix:**
-- Return an `_Owned` pointer to heap-allocated memory instead.
+- Return an `OWNED` pointer to heap-allocated memory instead.
 - Pass the result through an output parameter that the caller owns.
 - Return the value by copy (non-pointer) when possible.
 
 ```c
-int *_Owned good_heap(void) {
-    int *_Owned p = safe_malloc<int>(42);
+int *OWNED good_heap(void) {
+    int *OWNED p = safe_malloc<int>(42);
     return p;  // OK: ownership transferred to caller
 }
 
@@ -333,10 +333,10 @@ escapes to an outer scope.
 
 ```c
 void f(void) {
-    const int *_Borrow bp;
+    const int *BORROW bp;
     {
         int x = 10;
-        bp = &_Const x;  // ERROR: 'x' does not live long enough
+        bp = &BSC_CONST x;  // ERROR: 'x' does not live long enough
     }
     // x is destroyed here, but bp still references it
     printf("%d", *bp);
@@ -350,7 +350,7 @@ void f(void) {
 ```c
 void f(void) {
     int x = 10;
-    const int *_Borrow bp = &_Const x;
+    const int *BORROW bp = &BSC_CONST x;
     printf("%d", *bp);  // OK: x is still alive
 }
 ```
@@ -373,7 +373,7 @@ different diagnostic names and message text.
 **Message:** `borrow pointer variable '%0' lives longer than target variable`
 
 **Cause:**
-The `_Borrow` pointer variable has a lifetime that extends beyond the lifetime of
+The `BORROW` pointer variable has a lifetime that extends beyond the lifetime of
 the variable it borrows from. When the target variable is destroyed, the borrow
 pointer becomes dangling. This is the legacy checker's equivalent of BSC-E0208.
 
@@ -381,10 +381,10 @@ pointer becomes dangling. This is the legacy checker's equivalent of BSC-E0208.
 
 ```c
 void f(void) {
-    const int *_Borrow bp;
+    const int *BORROW bp;
     {
         int val = 100;
-        bp = &_Const val;
+        bp = &BSC_CONST val;
     }
     // ERROR: borrow pointer variable 'bp' lives longer than target variable
     printf("%d", *bp);
@@ -398,7 +398,7 @@ void f(void) {
 ```c
 void f(void) {
     int val = 100;
-    const int *_Borrow bp = &_Const val;
+    const int *BORROW bp = &BSC_CONST val;
     printf("%d", *bp);  // OK: val outlives bp
 }
 ```
@@ -413,7 +413,7 @@ void f(void) {
 **Message:** `There should be at most one mutable borrow targeting to '%0' at the same time`
 
 **Cause:**
-This is the legacy checker's version of BSC-E0204. Two or more mutable `_Borrow`
+This is the legacy checker's version of BSC-E0204. Two or more mutable `BORROW`
 pointers targeting the same variable exist simultaneously, which violates the
 exclusivity rule for mutable borrows.
 
@@ -422,8 +422,8 @@ exclusivity rule for mutable borrows.
 ```c
 void f(void) {
     int x = 5;
-    int *_Borrow a = &_Mut x;
-    int *_Borrow b = &_Mut x;
+    int *BORROW a = &MUT x;
+    int *BORROW b = &MUT x;
     // ERROR: There should be at most one mutable borrow targeting to 'x'
     //        at the same time
     *a = 1;
@@ -438,10 +438,10 @@ void f(void) {
 void f(void) {
     int x = 5;
     {
-        int *_Borrow a = &_Mut x;
+        int *BORROW a = &MUT x;
         *a = 1;
     }
-    int *_Borrow b = &_Mut x;  // OK: previous borrow ended
+    int *BORROW b = &MUT x;  // OK: previous borrow ended
     *b = 2;
 }
 ```
@@ -456,27 +456,27 @@ void f(void) {
 **Message:** `Return value cannot be a borrow from local variable '%0'`
 
 **Cause:**
-This is the legacy checker's version of BSC-E0207. The function returns a `_Borrow`
+This is the legacy checker's version of BSC-E0207. The function returns a `BORROW`
 pointer that references a local variable. Once the function returns, the local is
 destroyed and the returned pointer is dangling.
 
 **Example (bad):**
 
 ```c
-int *_Borrow bad(void) {
+int *BORROW bad(void) {
     int local = 99;
-    return &_Mut local;
+    return &MUT local;
     // ERROR: Return value cannot be a borrow from local variable 'local'
 }
 ```
 
 **Fix:**
-- Return an `_Owned` pointer to heap-allocated memory.
+- Return an `OWNED` pointer to heap-allocated memory.
 - Return by value instead of by reference.
 
 ```c
-int *_Owned good(void) {
-    int *_Owned p = safe_malloc<int>(99);
+int *OWNED good(void) {
+    int *OWNED p = safe_malloc<int>(99);
     return p;  // OK: ownership transferred
 }
 ```
@@ -500,7 +500,7 @@ for the duration of the borrow.
 ```c
 void f(void) {
     int x = 10;
-    const int *_Borrow bp = &_Const x;
+    const int *BORROW bp = &BSC_CONST x;
     x = 20;  // ERROR: Can not modify 'x' because be borrowed
     printf("%d", *bp);
 }
@@ -514,7 +514,7 @@ void f(void) {
 void f(void) {
     int x = 10;
     {
-        const int *_Borrow bp = &_Const x;
+        const int *BORROW bp = &BSC_CONST x;
         printf("%d", *bp);
     }
     x = 20;  // OK: borrow has ended
@@ -540,7 +540,7 @@ borrow has exclusive access.
 ```c
 void f(void) {
     int x = 7;
-    int *_Borrow mp = &_Mut x;
+    int *BORROW mp = &MUT x;
     int val = x;  // ERROR: Can not read 'x' because be mut borrowed
     *mp = 10;
 }
@@ -553,7 +553,7 @@ void f(void) {
 ```c
 void f(void) {
     int x = 7;
-    int *_Borrow mp = &_Mut x;
+    int *BORROW mp = &MUT x;
     int val = *mp;  // OK: reading through the borrow
     *mp = 10;
 }
@@ -569,7 +569,7 @@ void f(void) {
 **Message:** `Can not use '%0' because expired`
 
 **Cause:**
-The `_Borrow` pointer has expired -- the value it was borrowing from has gone out
+The `BORROW` pointer has expired -- the value it was borrowing from has gone out
 of scope or has been moved. Using an expired borrow is equivalent to dereferencing
 a dangling pointer, so BSC rejects it at compile time.
 
@@ -577,10 +577,10 @@ a dangling pointer, so BSC rejects it at compile time.
 
 ```c
 void f(void) {
-    const int *_Borrow bp;
+    const int *BORROW bp;
     {
         int x = 42;
-        bp = &_Const x;
+        bp = &BSC_CONST x;
     }
     printf("%d", *bp);  // ERROR: Can not use 'bp' because expired
 }
@@ -593,7 +593,7 @@ void f(void) {
 ```c
 void f(void) {
     int x = 42;
-    const int *_Borrow bp = &_Const x;
+    const int *BORROW bp = &BSC_CONST x;
     printf("%d", *bp);  // OK: x is still in scope
 }
 ```
@@ -606,31 +606,31 @@ void f(void) {
 
 ---
 
-## BSC-E0215: Disallowed qualifier on a _Borrow type
+## BSC-E0215: Disallowed qualifier on a BORROW type
 
 **Diagnostic:** `err_borrow_on_borrow`
-**Message:** `%0 on a '_Borrow' qualified type is not allowed`
+**Message:** `%0 on a 'BORROW' qualified type is not allowed`
 
 **Cause:**
 Certain qualifiers or operations cannot be applied to a type that is already
-`_Borrow` qualified. For instance, applying `_Owned` on top of `_Borrow` is
+`BORROW` qualified. For instance, applying `OWNED` on top of `BORROW` is
 contradictory: a pointer is either owning or borrowing, not both.
 
 **Example (bad):**
 
 ```c
-void f(int *_Borrow bp) {
-    int *_Owned _Borrow p = bp;
-    // ERROR: _Owned on a '_Borrow' qualified type is not allowed
+void f(int *BORROW bp) {
+    int *OWNED BORROW p = bp;
+    // ERROR: OWNED on a 'BORROW' qualified type is not allowed
 }
 ```
 
 **Fix:**
-- Remove the conflicting qualifier. Decide whether the pointer should be `_Owned` or `_Borrow`.
+- Remove the conflicting qualifier. Decide whether the pointer should be `OWNED` or `BORROW`.
 
 ```c
-void f(int *_Borrow bp) {
-    int *_Borrow p = bp;  // OK: just _Borrow
+void f(int *BORROW bp) {
+    int *BORROW p = bp;  // OK: just BORROW
 }
 ```
 
@@ -638,42 +638,42 @@ void f(int *_Borrow bp) {
 
 ---
 
-## BSC-E0216: _Borrow type does not allow move ownership
+## BSC-E0216: BORROW type does not allow move ownership
 
 **Diagnostic:** `err_move_borrow`
-**Message:** `_Borrow type does not allow move ownership`
+**Message:** `BORROW type does not allow move ownership`
 
 **Cause:**
-`_Borrow` pointers do not own the data they point to. You cannot transfer ownership
-of a `_Borrow` pointer because there is no ownership to transfer. Only `_Owned`
+`BORROW` pointers do not own the data they point to. You cannot transfer ownership
+of a `BORROW` pointer because there is no ownership to transfer. Only `OWNED`
 pointers can be moved.
 
 **Example (bad):**
 
 ```c
-void consume(int *_Owned p) {
+void consume(int *OWNED p) {
     free_owned<int>(p);
 }
 
 void f(void) {
     int x = 10;
-    int *_Borrow bp = &_Mut x;
-    consume(bp);  // ERROR: _Borrow type does not allow move ownership
+    int *BORROW bp = &MUT x;
+    consume(bp);  // ERROR: BORROW type does not allow move ownership
 }
 ```
 
 **Fix:**
-- Pass the borrow as a `_Borrow` parameter instead of an `_Owned` parameter.
-- If ownership transfer is needed, use an `_Owned` pointer from the start.
+- Pass the borrow as a `BORROW` parameter instead of an `OWNED` parameter.
+- If ownership transfer is needed, use an `OWNED` pointer from the start.
 
 ```c
-void use_val(int *_Borrow p) {
+void use_val(int *BORROW p) {
     printf("%d", *p);
 }
 
 void f(void) {
     int x = 10;
-    int *_Borrow bp = &_Mut x;
+    int *BORROW bp = &MUT x;
     use_val(bp);  // OK: passing a borrow as a borrow
 }
 ```
@@ -688,7 +688,7 @@ void f(void) {
 **Message:** `incompatible borrow types, cannot cast %0 to %1`
 
 **Cause:**
-You attempted to cast between pointer types whose `_Borrow` qualifications are
+You attempted to cast between pointer types whose `BORROW` qualifications are
 incompatible. BSC tracks borrow qualifiers as part of the type system and does
 not allow implicit or explicit casts that would violate borrow safety.
 
@@ -697,20 +697,20 @@ not allow implicit or explicit casts that would violate borrow safety.
 ```c
 void f(void) {
     int x = 10;
-    const int *_Borrow bp = &_Const x;
-    int *_Owned op = (int *_Owned)bp;
-    // ERROR: incompatible borrow types, cannot cast 'const int *_Borrow' to 'int *_Owned'
+    const int *BORROW bp = &BSC_CONST x;
+    int *OWNED op = (int *OWNED)bp;
+    // ERROR: incompatible borrow types, cannot cast 'const int *BORROW' to 'int *OWNED'
 }
 ```
 
 **Fix:**
-- Avoid casting between `_Borrow` and `_Owned` types.
+- Avoid casting between `BORROW` and `OWNED` types.
 - Redesign the code to use the correct qualifier from the start.
 
 ```c
 void f(void) {
-    int *_Owned op = safe_malloc<int>(10);
-    // work with op as _Owned directly
+    int *OWNED op = safe_malloc<int>(10);
+    // work with op as OWNED directly
     free_owned<int>(op);
 }
 ```
@@ -725,7 +725,7 @@ void f(void) {
 **Message:** `incompatible borrow types, %0 and %1 cannot be compared`
 
 **Cause:**
-You attempted to compare two pointers whose `_Borrow` qualifications are
+You attempted to compare two pointers whose `BORROW` qualifications are
 incompatible. BSC disallows comparisons between pointers with mismatched borrow
 qualifiers because such comparisons are semantically meaningless and usually
 indicate a logic error.
@@ -735,10 +735,10 @@ indicate a logic error.
 ```c
 void f(void) {
     int x = 10;
-    int *_Owned op = safe_malloc<int>(10);
-    int *_Borrow bp = &_Mut x;
+    int *OWNED op = safe_malloc<int>(10);
+    int *BORROW bp = &MUT x;
     if (op == bp) { }
-    // ERROR: incompatible borrow types, 'int *_Owned' and 'int *_Borrow' cannot be compared
+    // ERROR: incompatible borrow types, 'int *OWNED' and 'int *BORROW' cannot be compared
     free_owned<int>(op);
 }
 ```
@@ -751,8 +751,8 @@ void f(void) {
 void f(void) {
     int x = 10;
     int y = 20;
-    int *_Borrow bp1 = &_Mut x;
-    int *_Borrow bp2 = &_Mut y;
+    int *BORROW bp1 = &MUT x;
+    int *BORROW bp2 = &MUT y;
     if (bp1 == bp2) { }  // OK: same qualifier
 }
 ```
@@ -761,13 +761,13 @@ void f(void) {
 
 ---
 
-## BSC-E0219: _Borrow requires a pointer or reference type
+## BSC-E0219: BORROW requires a pointer or reference type
 
 **Diagnostic:** `err_typecheck_invalid_borrow_not_pointer`
-**Message:** `_Borrow type requires a pointer or reference (%0 is invalid)`
+**Message:** `BORROW type requires a pointer or reference (%0 is invalid)`
 
 **Cause:**
-The `_Borrow` qualifier can only be applied to pointer types. Applying `_Borrow` to
+The `BORROW` qualifier can only be applied to pointer types. Applying `BORROW` to
 a non-pointer type such as `int` or a struct value is invalid because borrowing is
 a concept that applies to indirection -- a borrow is a reference to data owned
 elsewhere.
@@ -776,19 +776,19 @@ elsewhere.
 
 ```c
 void f(void) {
-    int _Borrow x = 10;
-    // ERROR: _Borrow type requires a pointer or reference ('int _Borrow' is invalid)
+    int BORROW x = 10;
+    // ERROR: BORROW type requires a pointer or reference ('int BORROW' is invalid)
 }
 ```
 
 **Fix:**
-- Apply `_Borrow` only to pointer types.
+- Apply `BORROW` only to pointer types.
 - If you need a non-owning reference, use a pointer.
 
 ```c
 void f(void) {
     int val = 10;
-    int *_Borrow bp = &_Const val;  // OK: _Borrow on a pointer type
+    int *BORROW bp = &BSC_CONST val;  // OK: BORROW on a pointer type
 }
 ```
 
@@ -796,34 +796,34 @@ void f(void) {
 
 ---
 
-## BSC-E0220: Return type _Borrow without _Borrow parameter
+## BSC-E0220: Return type BORROW without BORROW parameter
 
 **Diagnostic:** `err_typecheck_borrow_func`
-**Message:** `no _Borrow qualified type found in the function parameters, the return type is not allowed to be _Borrow qualified`
+**Message:** `no BORROW qualified type found in the function parameters, the return type is not allowed to be BORROW qualified`
 
 **Cause:**
-A function that returns a `_Borrow` pointer must receive at least one `_Borrow`
+A function that returns a `BORROW` pointer must receive at least one `BORROW`
 parameter, because the returned borrow must refer to data that outlives the
-function call. If no parameter is `_Borrow` qualified, the only possible source
+function call. If no parameter is `BORROW` qualified, the only possible source
 for the returned borrow would be a local variable, which is always invalid.
 
 **Example (bad):**
 
 ```c
-int *_Borrow bad(int *_Owned p) {
-    // ERROR: no _Borrow qualified type found in the function parameters,
-    //        the return type is not allowed to be _Borrow qualified
-    return &_Const *p;
+int *BORROW bad(int *OWNED p) {
+    // ERROR: no BORROW qualified type found in the function parameters,
+    //        the return type is not allowed to be BORROW qualified
+    return &BSC_CONST *p;
 }
 ```
 
 **Fix:**
-- Add a `_Borrow` parameter that the return value can borrow from.
-- Change the return type to `_Owned` and transfer ownership instead.
+- Add a `BORROW` parameter that the return value can borrow from.
+- Change the return type to `OWNED` and transfer ownership instead.
 
 ```c
-int *_Borrow good(int *_Borrow p) {
-    return p;  // OK: returned borrow comes from a _Borrow parameter
+int *BORROW good(int *BORROW p) {
+    return p;  // OK: returned borrow comes from a BORROW parameter
 }
 ```
 
@@ -831,22 +831,22 @@ int *_Borrow good(int *_Borrow p) {
 
 ---
 
-## BSC-E0221: Subscript of _Borrow pointer is not allowed
+## BSC-E0221: Subscript of BORROW pointer is not allowed
 
 **Diagnostic:** `err_typecheck_borrow_subscript`
-**Message:** `subscript of _Borrow pointer is not allowed`
+**Message:** `subscript of BORROW pointer is not allowed`
 
 **Cause:**
-`_Borrow` pointers represent a borrow of a single value, not an array. Array
-subscript operations (`bp[i]`) on a `_Borrow` pointer are disallowed because BSC
+`BORROW` pointers represent a borrow of a single value, not an array. Array
+subscript operations (`bp[i]`) on a `BORROW` pointer are disallowed because BSC
 cannot verify that the subscript stays within the bounds of valid memory. This
 prevents out-of-bounds access through borrowed pointers.
 
 **Example (bad):**
 
 ```c
-void f(int *_Borrow bp) {
-    int val = bp[1];  // ERROR: subscript of _Borrow pointer is not allowed
+void f(int *BORROW bp) {
+    int val = bp[1];  // ERROR: subscript of BORROW pointer is not allowed
 }
 ```
 
@@ -855,7 +855,7 @@ void f(int *_Borrow bp) {
 - If array access is needed, use a different pointer type with appropriate bounds guarantees.
 
 ```c
-void f(int *_Borrow bp) {
+void f(int *BORROW bp) {
     int val = *bp;  // OK: single-value dereference
 }
 ```
@@ -864,13 +864,13 @@ void f(int *_Borrow bp) {
 
 ---
 
-## BSC-E0222: Incompatible _Borrow function pointer types
+## BSC-E0222: Incompatible BORROW function pointer types
 
 **Diagnostic:** `err_funcPtr_incompatible`
-**Message:** `incompatible _Borrow function pointer types, cannot cast %0 to %1`
+**Message:** `incompatible BORROW function pointer types, cannot cast %0 to %1`
 
 **Cause:**
-You attempted to cast between function pointer types that have different `_Borrow`
+You attempted to cast between function pointer types that have different `BORROW`
 qualifications on their parameters or return types. BSC prevents this because
 changing the borrow qualifier on a function pointer could lead to incorrect
 lifetime tracking when the function is called through the cast pointer.
@@ -878,28 +878,28 @@ lifetime tracking when the function is called through the cast pointer.
 **Example (bad):**
 
 ```c
-typedef int *_Borrow (*fn_borrow)(int *_Borrow);
-typedef int *_Owned (*fn_owned)(int *_Owned);
+typedef int *BORROW (*fn_borrow)(int *BORROW);
+typedef int *OWNED (*fn_owned)(int *OWNED);
 
 void f(void) {
     fn_borrow fb = some_func;
     fn_owned fo = (fn_owned)fb;
-    // ERROR: incompatible _Borrow function pointer types, cannot cast
+    // ERROR: incompatible BORROW function pointer types, cannot cast
     //        'fn_borrow' to 'fn_owned'
 }
 ```
 
 **Fix:**
-- Use function pointers with matching `_Borrow` qualifications.
+- Use function pointers with matching `BORROW` qualifications.
 - Wrap the call in a new function with the correct signature.
 
 ```c
-typedef int *_Borrow (*fn_borrow)(int *_Borrow);
+typedef int *BORROW (*fn_borrow)(int *BORROW);
 
 void f(fn_borrow fb) {
     int x = 10;
-    int *_Borrow bp = &_Mut x;
-    int *_Borrow result = fb(bp);  // OK: types match
+    int *BORROW bp = &MUT x;
+    int *BORROW result = fb(bp);  // OK: types match
 }
 ```
 
@@ -907,34 +907,34 @@ void f(fn_borrow fb) {
 
 ---
 
-## BSC-E0223: _Borrow variable must be initialized at declaration
+## BSC-E0223: BORROW variable must be initialized at declaration
 
 **Diagnostic:** `err_borrow_not_init`
-**Message:** `variable declarations of _Borrow qualified must be initialized`
+**Message:** `variable declarations of BORROW qualified must be initialized`
 
 **Cause:**
-A `_Borrow` pointer must always refer to valid data. An uninitialized `_Borrow`
+A `BORROW` pointer must always refer to valid data. An uninitialized `BORROW`
 variable would be a dangling reference from the start. BSC requires that every
-`_Borrow` variable is initialized at the point of declaration to ensure it
+`BORROW` variable is initialized at the point of declaration to ensure it
 immediately references valid memory.
 
 **Example (bad):**
 
 ```c
 void f(void) {
-    int *_Borrow bp;  // ERROR: variable declarations of _Borrow qualified must be initialized
+    int *BORROW bp;  // ERROR: variable declarations of BORROW qualified must be initialized
     int x = 10;
-    bp = &_Const x;
+    bp = &BSC_CONST x;
 }
 ```
 
 **Fix:**
-- Initialize the `_Borrow` variable at declaration.
+- Initialize the `BORROW` variable at declaration.
 
 ```c
 void f(void) {
     int x = 10;
-    int *_Borrow bp = &_Const x;  // OK: initialized at declaration
+    int *BORROW bp = &BSC_CONST x;  // OK: initialized at declaration
 }
 ```
 
@@ -946,13 +946,13 @@ void f(void) {
 
 ---
 
-## BSC-E0224: Expression after &_Mut must be modifiable
+## BSC-E0224: Expression after &MUT must be modifiable
 
 **Diagnostic:** `err_mut_expr_unmodifiable`
-**Message:** `the expression after '&_Mut' must be modifiable`
+**Message:** `the expression after '&MUT' must be modifiable`
 
 **Cause:**
-The `&_Mut` operator creates a mutable borrow, which allows writing to the
+The `&MUT` operator creates a mutable borrow, which allows writing to the
 referenced value. The target expression must therefore be a modifiable lvalue.
 Taking a mutable borrow of a `const` variable, a literal, or any other
 non-modifiable expression is invalid.
@@ -961,18 +961,18 @@ non-modifiable expression is invalid.
 
 ```c
 void f(const int x) {
-    int *_Borrow mp = &_Mut x;
-    // ERROR: the expression after '&_Mut' must be modifiable
+    int *BORROW mp = &MUT x;
+    // ERROR: the expression after '&MUT' must be modifiable
 }
 ```
 
 **Fix:**
-- Use `&_Const` if you only need to read the value.
+- Use `&BSC_CONST` if you only need to read the value.
 - Remove the `const` qualifier if the variable should be mutable.
 
 ```c
 void f(int x) {
-    int *_Borrow mp = &_Mut x;  // OK: x is modifiable
+    int *BORROW mp = &MUT x;  // OK: x is modifiable
     *mp = 42;
 }
 ```
@@ -981,14 +981,14 @@ void f(int x) {
 
 ---
 
-## BSC-E0225: &_Mut for function pointer is not allowed
+## BSC-E0225: &MUT for function pointer is not allowed
 
 **Diagnostic:** `err_mut_expr_func`
-**Message:** `'&_Mut' for function pointer is not allowed`
+**Message:** `'&MUT' for function pointer is not allowed`
 
 **Cause:**
 Function pointers refer to code, not data. Taking a mutable borrow of a function
-pointer with `&_Mut` is meaningless because you cannot mutate a function's code
+pointer with `&MUT` is meaningless because you cannot mutate a function's code
 through a borrow. BSC prohibits this to prevent confusion and misuse.
 
 **Example (bad):**
@@ -998,13 +998,13 @@ void my_func(void) { }
 
 void f(void) {
     void (*fp)(void) = my_func;
-    void (**_Borrow mp)(void) = &_Mut fp;
-    // ERROR: '&_Mut' for function pointer is not allowed
+    void (**BORROW mp)(void) = &MUT fp;
+    // ERROR: '&MUT' for function pointer is not allowed
 }
 ```
 
 **Fix:**
-- Use `&_Const` if you need a reference to the function pointer for reading.
+- Use `&BSC_CONST` if you need a reference to the function pointer for reading.
 - Pass the function pointer by value instead.
 
 ```c
@@ -1029,7 +1029,7 @@ void f(void) {
 **Message:** `global or static variables are not allowed to be mutably borrowed within the safe zone`
 
 **Cause:**
-Within a `_Safe` function or `_Safe` block, mutable borrows of global or static
+Within a `SAFE` function or `SAFE` block, mutable borrows of global or static
 variables are prohibited. Global and static variables can be accessed from multiple
 threads or re-entrant calls; allowing mutable borrows in safe code would undermine
 the data-race prevention that safe zones provide.
@@ -1039,8 +1039,8 @@ the data-race prevention that safe zones provide.
 ```c
 int global_counter = 0;
 
-_Safe void increment(void) {
-    int *_Borrow mp = &_Mut global_counter;
+SAFE void increment(void) {
+    int *BORROW mp = &MUT global_counter;
     // ERROR: global or static variables are not allowed to be mutably
     //        borrowed within the safe zone
     *mp += 1;
@@ -1053,7 +1053,7 @@ _Safe void increment(void) {
 - Redesign the code to avoid mutable global state in safe contexts.
 
 ```c
-void increment(int *_Borrow counter) {
+void increment(int *BORROW counter) {
     *counter += 1;  // OK: borrowing a parameter, not a global
 }
 ```
@@ -1065,11 +1065,11 @@ void increment(int *_Borrow counter) {
 ## BSC-E0227: Cannot take mutable borrow of string literal
 
 **Diagnostic:** `err_mut_borrow_string_literal`
-**Message:** `cannot take mutable borrow of string literal with '&_Mut'; string literals are immutable`
+**Message:** `cannot take mutable borrow of string literal with '&MUT'; string literals are immutable`
 
 **Cause:**
 String literals are stored in read-only memory and are inherently immutable. Taking
-a mutable borrow with `&_Mut` on a string literal would imply the ability to
+a mutable borrow with `&MUT` on a string literal would imply the ability to
 modify the string contents, which is undefined behavior. BSC rejects this at
 compile time.
 
@@ -1077,22 +1077,22 @@ compile time.
 
 ```c
 void f(void) {
-    char *_Borrow mp = &_Mut "hello";
-    // ERROR: cannot take mutable borrow of string literal with '&_Mut';
+    char *BORROW mp = &MUT "hello";
+    // ERROR: cannot take mutable borrow of string literal with '&MUT';
     //        string literals are immutable
 }
 ```
 
 **Fix:**
-- Use `&_Const` for an immutable borrow of the string literal.
+- Use `&BSC_CONST` for an immutable borrow of the string literal.
 - Copy the string into a mutable buffer if modification is needed.
 
 ```c
 void f(void) {
-    const char *_Borrow bp = &_Const "hello";  // OK: immutable borrow
+    const char *BORROW bp = &BSC_CONST "hello";  // OK: immutable borrow
 
     char buf[] = "hello";
-    char *_Borrow mp = &_Mut buf[0];  // OK: mutable borrow of a mutable array
+    char *BORROW mp = &MUT buf[0];  // OK: mutable borrow of a mutable array
 }
 ```
 
@@ -1103,11 +1103,11 @@ void f(void) {
 ## BSC-E0228: Cannot take mutable borrow through string literal indirection
 
 **Diagnostic:** `err_mut_borrow_string_literal_indirect`
-**Message:** `cannot take mutable borrow through string literal with '&_Mut *'; string literals are immutable`
+**Message:** `cannot take mutable borrow through string literal with '&MUT *'; string literals are immutable`
 
 **Cause:**
 Even when dereferencing a string literal pointer and then taking a mutable borrow
-(`&_Mut *`), BSC still detects that the underlying data is a string literal and
+(`&MUT *`), BSC still detects that the underlying data is a string literal and
 rejects the operation. String literals are immutable regardless of how they are
 accessed.
 
@@ -1116,20 +1116,20 @@ accessed.
 ```c
 void f(void) {
     const char *s = "hello";
-    char *_Borrow mp = &_Mut *s;
-    // ERROR: cannot take mutable borrow through string literal with '&_Mut *';
+    char *BORROW mp = &MUT *s;
+    // ERROR: cannot take mutable borrow through string literal with '&MUT *';
     //        string literals are immutable
 }
 ```
 
 **Fix:**
-- Use `&_Const` for an immutable borrow.
+- Use `&BSC_CONST` for an immutable borrow.
 - Copy the string into a mutable buffer first.
 
 ```c
 void f(void) {
     char buf[] = "hello";
-    char *_Borrow mp = &_Mut buf[0];  // OK: mutable borrow of a mutable copy
+    char *BORROW mp = &MUT buf[0];  // OK: mutable borrow of a mutable copy
 }
 ```
 
@@ -1143,7 +1143,7 @@ void f(void) {
 **Message:** `cannot pass string literal to parameter of type %0; string literals are immutable`
 
 **Cause:**
-A function parameter expects a mutable `_Borrow` pointer, but you passed a string
+A function parameter expects a mutable `BORROW` pointer, but you passed a string
 literal. Since string literals are immutable, they cannot satisfy a mutable borrow
 requirement. BSC catches this at the call site to prevent the function from
 attempting to modify read-only memory.
@@ -1151,29 +1151,29 @@ attempting to modify read-only memory.
 **Example (bad):**
 
 ```c
-void modify(char *_Borrow mp) {
+void modify(char *BORROW mp) {
     *mp = 'H';
 }
 
 void f(void) {
     modify("hello");
-    // ERROR: cannot pass string literal to parameter of type 'char *_Borrow';
+    // ERROR: cannot pass string literal to parameter of type 'char *BORROW';
     //        string literals are immutable
 }
 ```
 
 **Fix:**
 - Copy the string literal into a mutable buffer and pass that instead.
-- Change the function signature to accept `const char *_Borrow` if it does not need mutation.
+- Change the function signature to accept `const char *BORROW` if it does not need mutation.
 
 ```c
-void modify(char *_Borrow mp) {
+void modify(char *BORROW mp) {
     *mp = 'H';
 }
 
 void f(void) {
     char buf[] = "hello";
-    modify(&_Mut buf[0]);  // OK: mutable buffer
+    modify(&MUT buf[0]);  // OK: mutable buffer
 }
 ```
 
@@ -1199,18 +1199,18 @@ void f(void) {
 | BSC-E0212 | `err_modify_after_be_borrow` | (legacy) | Modify while borrowed |
 | BSC-E0213 | `err_read_after_be_mut_borrow` | (legacy) | Read while mutably borrowed |
 | BSC-E0214 | `err_use_expired_borrow_var` | (legacy) | Use expired borrow |
-| BSC-E0215 | `err_borrow_on_borrow` | | Conflicting qualifier on _Borrow |
-| BSC-E0216 | `err_move_borrow` | | Move a _Borrow type |
+| BSC-E0215 | `err_borrow_on_borrow` | | Conflicting qualifier on BORROW |
+| BSC-E0216 | `err_move_borrow` | | Move a BORROW type |
 | BSC-E0217 | `err_borrow_qualcheck_incompatible` | | Incompatible borrow cast |
 | BSC-E0218 | `err_borrow_qualcheck_compare` | | Incompatible borrow compare |
-| BSC-E0219 | `err_typecheck_invalid_borrow_not_pointer` | | _Borrow on non-pointer |
-| BSC-E0220 | `err_typecheck_borrow_func` | | Return _Borrow without _Borrow param |
-| BSC-E0221 | `err_typecheck_borrow_subscript` | | Subscript of _Borrow pointer |
-| BSC-E0222 | `err_funcPtr_incompatible` | | _Borrow function pointer cast |
-| BSC-E0223 | `err_borrow_not_init` | | Uninitialized _Borrow variable |
-| BSC-E0224 | `err_mut_expr_unmodifiable` | | &_Mut on non-modifiable |
-| BSC-E0225 | `err_mut_expr_func` | | &_Mut on function pointer |
+| BSC-E0219 | `err_typecheck_invalid_borrow_not_pointer` | | BORROW on non-pointer |
+| BSC-E0220 | `err_typecheck_borrow_func` | | Return BORROW without BORROW param |
+| BSC-E0221 | `err_typecheck_borrow_subscript` | | Subscript of BORROW pointer |
+| BSC-E0222 | `err_funcPtr_incompatible` | | BORROW function pointer cast |
+| BSC-E0223 | `err_borrow_not_init` | | Uninitialized BORROW variable |
+| BSC-E0224 | `err_mut_expr_unmodifiable` | | &MUT on non-modifiable |
+| BSC-E0225 | `err_mut_expr_func` | | &MUT on function pointer |
 | BSC-E0226 | `err_safe_mut` | | Mutable borrow in safe zone |
-| BSC-E0227 | `err_mut_borrow_string_literal` | | &_Mut on string literal |
-| BSC-E0228 | `err_mut_borrow_string_literal_indirect` | | &_Mut * on string literal |
+| BSC-E0227 | `err_mut_borrow_string_literal` | | &MUT on string literal |
+| BSC-E0228 | `err_mut_borrow_string_literal_indirect` | | &MUT * on string literal |
 | BSC-E0229 | `err_pass_string_literal_to_mut_borrow` | | String literal to mut param |

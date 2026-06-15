@@ -15,7 +15,7 @@
         "UseMovedOwned"
       ],
       "category": "ownership",
-      "cause": "An `_Owned` pointer was used after its ownership was transferred (moved) to another variable or consumed by a function call. Once ownership moves, the source variable becomes invalid and cannot be read, dereferenced, or passed to another function. The compiler tracks these moves and flags any subsequent use of the invalidated variable.",
+      "cause": "An `OWNED` pointer was used after its ownership was transferred (moved) to another variable or consumed by a function call. Once ownership moves, the source variable becomes invalid and cannot be read, dereferenced, or passed to another function. The compiler tracks these moves and flags any subsequent use of the invalidated variable.",
       "fix_strategies": [
         {
           "strategy": "review",
@@ -23,8 +23,8 @@
         }
       ],
       "example": {
-        "bad_code": "void example(void) {\n    int *_Owned p = safe_malloc<int>(42);\n    int *_Owned q = p;   // ownership moves from p to q\n    *p = 10;             // error: use of moved value: `p`\n}",
-        "good_code": "void example(void) {\n    int *_Owned p = safe_malloc<int>(42);\n    *p = 10;             // use p before transferring ownership\n    int *_Owned q = p;   // ownership moves from p to q\n    free_owned<int>(q);\n}"
+        "bad_code": "void example(void) {\n    int *OWNED p = safe_malloc<int>(42);\n    int *OWNED q = p;   // ownership moves from p to q\n    *p = 10;             // error: use of moved value: `p`\n}",
+        "good_code": "void example(void) {\n    int *OWNED p = safe_malloc<int>(42);\n    *p = 10;             // use p before transferring ownership\n    int *OWNED q = p;   // ownership moves from p to q\n    free_owned<int>(q);\n}"
       },
       "keywords": [
         "moved",
@@ -45,7 +45,7 @@
         "UseMovedOwned"
       ],
       "category": "ownership",
-      "cause": "A struct or composite value containing `_Owned` pointer fields was used after one or more (but not all) of its `_Owned` fields had their ownership moved out. The struct is in a partially valid state: some fields are still owned while others have been invalidated. Using the struct as a whole is not permitted because the moved fields are no longer valid.",
+      "cause": "A struct or composite value containing `OWNED` pointer fields was used after one or more (but not all) of its `OWNED` fields had their ownership moved out. The struct is in a partially valid state: some fields are still owned while others have been invalidated. Using the struct as a whole is not permitted because the moved fields are no longer valid.",
       "fix_strategies": [
         {
           "strategy": "review",
@@ -53,8 +53,8 @@
         }
       ],
       "example": {
-        "bad_code": "_Owned struct Pair {\n    int *_Owned first;\n    int *_Owned second;\n};\n\nvoid example(void) {\n    _Owned struct Pair pair;\n    pair.first = safe_malloc<int>(1);\n    pair.second = safe_malloc<int>(2);\n    int *_Owned a = pair.first;   // pair.first is moved\n    consume(pair);                // error: use of partially moved value: `pair`, first moved\n}",
-        "good_code": "void example(void) {\n    _Owned struct Pair pair;\n    pair.first = safe_malloc<int>(1);\n    pair.second = safe_malloc<int>(2);\n    int *_Owned a = pair.first;        // pair.first is moved\n    pair.first = safe_malloc<int>(3);  // reinitialize the moved field\n    consume(pair);                     // OK: pair is fully valid again\n    free_owned<int>(a);\n}"
+        "bad_code": "OWNED struct Pair {\n    int *OWNED first;\n    int *OWNED second;\n};\n\nvoid example(void) {\n    OWNED struct Pair pair;\n    pair.first = safe_malloc<int>(1);\n    pair.second = safe_malloc<int>(2);\n    int *OWNED a = pair.first;   // pair.first is moved\n    consume(pair);                // error: use of partially moved value: `pair`, first moved\n}",
+        "good_code": "void example(void) {\n    OWNED struct Pair pair;\n    pair.first = safe_malloc<int>(1);\n    pair.second = safe_malloc<int>(2);\n    int *OWNED a = pair.first;        // pair.first is moved\n    pair.first = safe_malloc<int>(3);  // reinitialize the moved field\n    consume(pair);                     // OK: pair is fully valid again\n    free_owned<int>(a);\n}"
       },
       "keywords": [
         "moved",
@@ -76,7 +76,7 @@
         "UseMovedOwned"
       ],
       "category": "ownership",
-      "cause": "A struct or composite value was used after all of its `_Owned` fields had their ownership moved out individually. The entire struct is now invalid because every owned field has been transferred elsewhere. This is distinct from a simple move of the struct itself -- here each field was moved separately, leaving the struct completely drained.",
+      "cause": "A struct or composite value was used after all of its `OWNED` fields had their ownership moved out individually. The entire struct is now invalid because every owned field has been transferred elsewhere. This is distinct from a simple move of the struct itself -- here each field was moved separately, leaving the struct completely drained.",
       "fix_strategies": [
         {
           "strategy": "review",
@@ -84,8 +84,8 @@
         }
       ],
       "example": {
-        "bad_code": "_Owned struct Pair {\n    int *_Owned first;\n    int *_Owned second;\n};\n\nvoid example(void) {\n    _Owned struct Pair pair;\n    pair.first = safe_malloc<int>(1);\n    pair.second = safe_malloc<int>(2);\n    int *_Owned a = pair.first;\n    int *_Owned b = pair.second;\n    consume(pair);   // error: use of all moved value: `pair`\n}",
-        "good_code": "void example(void) {\n    _Owned struct Pair pair;\n    pair.first = safe_malloc<int>(1);\n    pair.second = safe_malloc<int>(2);\n    int *_Owned a = pair.first;\n    int *_Owned b = pair.second;\n    // Use a and b directly instead of pair\n    free_owned<int>(a);\n    free_owned<int>(b);\n}"
+        "bad_code": "OWNED struct Pair {\n    int *OWNED first;\n    int *OWNED second;\n};\n\nvoid example(void) {\n    OWNED struct Pair pair;\n    pair.first = safe_malloc<int>(1);\n    pair.second = safe_malloc<int>(2);\n    int *OWNED a = pair.first;\n    int *OWNED b = pair.second;\n    consume(pair);   // error: use of all moved value: `pair`\n}",
+        "good_code": "void example(void) {\n    OWNED struct Pair pair;\n    pair.first = safe_malloc<int>(1);\n    pair.second = safe_malloc<int>(2);\n    int *OWNED a = pair.first;\n    int *OWNED b = pair.second;\n    // Use a and b directly instead of pair\n    free_owned<int>(a);\n    free_owned<int>(b);\n}"
       },
       "keywords": [
         "all",
@@ -107,7 +107,7 @@
         "UseUninitOwned"
       ],
       "category": "ownership",
-      "cause": "An `_Owned` pointer variable was used before any value was assigned to it. Unlike regular C pointers where reading an uninitialized variable is merely undefined behavior, BSC treats this as a hard error for `_Owned` pointers. The compiler requires every `_Owned` variable to be definitively initialized before use to prevent double-free or use-after-free scenarios.",
+      "cause": "An `OWNED` pointer variable was used before any value was assigned to it. Unlike regular C pointers where reading an uninitialized variable is merely undefined behavior, BSC treats this as a hard error for `OWNED` pointers. The compiler requires every `OWNED` variable to be definitively initialized before use to prevent double-free or use-after-free scenarios.",
       "fix_strategies": [
         {
           "strategy": "review",
@@ -115,8 +115,8 @@
         }
       ],
       "example": {
-        "bad_code": "void example(void) {\n    int *_Owned p;\n    *p = 42;       // error: use of uninitialized value: `p`\n}",
-        "good_code": "void example(void) {\n    int *_Owned p = safe_malloc<int>(0);\n    *p = 42;       // OK: p is initialized\n    free_owned<int>(p);\n}"
+        "bad_code": "void example(void) {\n    int *OWNED p;\n    *p = 42;       // error: use of uninitialized value: `p`\n}",
+        "good_code": "void example(void) {\n    int *OWNED p = safe_malloc<int>(0);\n    *p = 42;       // OK: p is initialized\n    free_owned<int>(p);\n}"
       },
       "keywords": [
         "ownership",
@@ -138,7 +138,7 @@
         "UseUninitOwned"
       ],
       "category": "ownership",
-      "cause": "An `_Owned` pointer was used on a code path where it might not have been initialized. This typically happens when the variable is initialized inside a conditional branch but used unconditionally afterward. The compiler performs flow-sensitive analysis and detects that at least one execution path reaches the use without a prior initialization.",
+      "cause": "An `OWNED` pointer was used on a code path where it might not have been initialized. This typically happens when the variable is initialized inside a conditional branch but used unconditionally afterward. The compiler performs flow-sensitive analysis and detects that at least one execution path reaches the use without a prior initialization.",
       "fix_strategies": [
         {
           "strategy": "review",
@@ -146,8 +146,8 @@
         }
       ],
       "example": {
-        "bad_code": "void example(int cond) {\n    int *_Owned p;\n    if (cond) {\n        p = safe_malloc<int>(42);\n    }\n    free_owned<int>(p);   // error: use of possibly uninitialized value: `p`\n}",
-        "good_code": "void example(int cond) {\n    int *_Owned p;\n    if (cond) {\n        p = safe_malloc<int>(42);\n    } else {\n        p = safe_malloc<int>(0);\n    }\n    free_owned<int>(p);   // OK: p is initialized on all paths\n}"
+        "bad_code": "void example(int cond) {\n    int *OWNED p;\n    if (cond) {\n        p = safe_malloc<int>(42);\n    }\n    free_owned<int>(p);   // error: use of possibly uninitialized value: `p`\n}",
+        "good_code": "void example(int cond) {\n    int *OWNED p;\n    if (cond) {\n        p = safe_malloc<int>(42);\n    } else {\n        p = safe_malloc<int>(0);\n    }\n    free_owned<int>(p);   // OK: p is initialized on all paths\n}"
       },
       "keywords": [
         "ownership",
@@ -161,7 +161,7 @@
       "code": "BSC-E0106",
       "diagnostic_name": "err_ownership_assign_owned",
       "severity": "error",
-      "message_template": "assign to _Owned value: `%0`",
+      "message_template": "assign to OWNED value: `%0`",
       "warning_flag": "-Wassign-owned",
       "group_path": [
         "BSCSafetyCheck",
@@ -169,7 +169,7 @@
         "AssignOwned"
       ],
       "category": "ownership",
-      "cause": "A new value was assigned to an `_Owned` pointer that already owns allocated memory. This would silently leak the previously owned memory because the old pointer value is overwritten without being freed first. BSC requires that the current ownership be released (via `free_owned` or a move) before a new value can be assigned.",
+      "cause": "A new value was assigned to an `OWNED` pointer that already owns allocated memory. This would silently leak the previously owned memory because the old pointer value is overwritten without being freed first. BSC requires that the current ownership be released (via `free_owned` or a move) before a new value can be assigned.",
       "fix_strategies": [
         {
           "strategy": "review",
@@ -177,11 +177,11 @@
         }
       ],
       "example": {
-        "bad_code": "void example(void) {\n    int *_Owned p = safe_malloc<int>(1);\n    p = safe_malloc<int>(2);   // error: assign to _Owned value: `p`\n}",
-        "good_code": "void example(void) {\n    int *_Owned p = safe_malloc<int>(1);\n    free_owned<int>(p);        // release current ownership\n    p = safe_malloc<int>(2);   // OK: p was freed first\n    free_owned<int>(p);\n}"
+        "bad_code": "void example(void) {\n    int *OWNED p = safe_malloc<int>(1);\n    p = safe_malloc<int>(2);   // error: assign to OWNED value: `p`\n}",
+        "good_code": "void example(void) {\n    int *OWNED p = safe_malloc<int>(1);\n    free_owned<int>(p);        // release current ownership\n    p = safe_malloc<int>(2);   // OK: p was freed first\n    free_owned<int>(p);\n}"
       },
       "keywords": [
-        "_Owned",
+        "OWNED",
         "assign",
         "owned",
         "ownership"
@@ -200,7 +200,7 @@
         "AssignMovedOwned"
       ],
       "category": "ownership",
-      "cause": "A whole-struct assignment was attempted on an `_Owned` struct where some fields have been moved out but others still hold ownership. Overwriting the entire struct would leak the memory owned by the fields that were not moved. The compiler requires that the struct be in a consistent state (either fully owned or fully moved/freed) before a whole-struct assignment.",
+      "cause": "A whole-struct assignment was attempted on an `OWNED` struct where some fields have been moved out but others still hold ownership. Overwriting the entire struct would leak the memory owned by the fields that were not moved. The compiler requires that the struct be in a consistent state (either fully owned or fully moved/freed) before a whole-struct assignment.",
       "fix_strategies": [
         {
           "strategy": "review",
@@ -208,8 +208,8 @@
         }
       ],
       "example": {
-        "bad_code": "_Owned struct Pair {\n    int *_Owned first;\n    int *_Owned second;\n};\n\nvoid example(void) {\n    _Owned struct Pair pair;\n    pair.first = safe_malloc<int>(1);\n    pair.second = safe_malloc<int>(2);\n    int *_Owned a = pair.first;   // pair.first moved\n    pair = make_pair();           // error: assign to partially moved value: `pair`, first moved\n}",
-        "good_code": "void example(void) {\n    _Owned struct Pair pair;\n    pair.first = safe_malloc<int>(1);\n    pair.second = safe_malloc<int>(2);\n    int *_Owned a = pair.first;\n    free_owned<int>(pair.second);  // free remaining field\n    pair = make_pair();            // OK: no owned fields remain\n    // ... use pair ...\n    free_owned<int>(a);\n}"
+        "bad_code": "OWNED struct Pair {\n    int *OWNED first;\n    int *OWNED second;\n};\n\nvoid example(void) {\n    OWNED struct Pair pair;\n    pair.first = safe_malloc<int>(1);\n    pair.second = safe_malloc<int>(2);\n    int *OWNED a = pair.first;   // pair.first moved\n    pair = make_pair();           // error: assign to partially moved value: `pair`, first moved\n}",
+        "good_code": "void example(void) {\n    OWNED struct Pair pair;\n    pair.first = safe_malloc<int>(1);\n    pair.second = safe_malloc<int>(2);\n    int *OWNED a = pair.first;\n    free_owned<int>(pair.second);  // free remaining field\n    pair = make_pair();            // OK: no owned fields remain\n    // ... use pair ...\n    free_owned<int>(a);\n}"
       },
       "keywords": [
         "assign",
@@ -231,7 +231,7 @@
         "AssignMovedOwned"
       ],
       "category": "ownership",
-      "cause": "A whole-struct assignment was attempted on an `_Owned` struct where some fields may or may not have been moved out depending on the control flow. The compiler cannot guarantee that the struct is in a consistent state at the assignment point, because some execution paths move a field while others do not. This ambiguity makes it impossible to determine whether the assignment would leak memory.",
+      "cause": "A whole-struct assignment was attempted on an `OWNED` struct where some fields may or may not have been moved out depending on the control flow. The compiler cannot guarantee that the struct is in a consistent state at the assignment point, because some execution paths move a field while others do not. This ambiguity makes it impossible to determine whether the assignment would leak memory.",
       "fix_strategies": [
         {
           "strategy": "review",
@@ -239,8 +239,8 @@
         }
       ],
       "example": {
-        "bad_code": "_Owned struct Pair {\n    int *_Owned first;\n    int *_Owned second;\n};\n\nvoid example(int cond) {\n    _Owned struct Pair pair;\n    pair.first = safe_malloc<int>(1);\n    pair.second = safe_malloc<int>(2);\n    if (cond) {\n        int *_Owned a = pair.first;   // pair.first moved on this path\n        free_owned<int>(a);\n    }\n    pair = make_pair();   // error: assign to possibly partially moved value: `pair`, first possibly moved\n}",
-        "good_code": "void example(int cond) {\n    _Owned struct Pair pair;\n    pair.first = safe_malloc<int>(1);\n    pair.second = safe_malloc<int>(2);\n    // Free both fields unconditionally\n    free_owned<int>(pair.first);\n    free_owned<int>(pair.second);\n    pair = make_pair();   // OK: all fields freed on all paths\n}"
+        "bad_code": "OWNED struct Pair {\n    int *OWNED first;\n    int *OWNED second;\n};\n\nvoid example(int cond) {\n    OWNED struct Pair pair;\n    pair.first = safe_malloc<int>(1);\n    pair.second = safe_malloc<int>(2);\n    if (cond) {\n        int *OWNED a = pair.first;   // pair.first moved on this path\n        free_owned<int>(a);\n    }\n    pair = make_pair();   // error: assign to possibly partially moved value: `pair`, first possibly moved\n}",
+        "good_code": "void example(int cond) {\n    OWNED struct Pair pair;\n    pair.first = safe_malloc<int>(1);\n    pair.second = safe_malloc<int>(2);\n    // Free both fields unconditionally\n    free_owned<int>(pair.first);\n    free_owned<int>(pair.second);\n    pair = make_pair();   // OK: all fields freed on all paths\n}"
       },
       "keywords": [
         "assign",
@@ -263,7 +263,7 @@
         "AssignMovedOwned"
       ],
       "category": "ownership",
-      "cause": "A whole-struct assignment was attempted on an `_Owned` struct where all `_Owned` fields have been individually moved out. While this might seem safe (no memory would leak), BSC still flags this because the struct was drained field-by-field rather than moved as a whole unit. The compiler treats an all-moved struct as being in an invalid state that requires explicit reinitialization through field-by-field assignment rather than whole-struct assignment.",
+      "cause": "A whole-struct assignment was attempted on an `OWNED` struct where all `OWNED` fields have been individually moved out. While this might seem safe (no memory would leak), BSC still flags this because the struct was drained field-by-field rather than moved as a whole unit. The compiler treats an all-moved struct as being in an invalid state that requires explicit reinitialization through field-by-field assignment rather than whole-struct assignment.",
       "fix_strategies": [
         {
           "strategy": "review",
@@ -271,8 +271,8 @@
         }
       ],
       "example": {
-        "bad_code": "_Owned struct Pair {\n    int *_Owned first;\n    int *_Owned second;\n};\n\nvoid example(void) {\n    _Owned struct Pair pair;\n    pair.first = safe_malloc<int>(1);\n    pair.second = safe_malloc<int>(2);\n    int *_Owned a = pair.first;\n    int *_Owned b = pair.second;\n    pair = make_pair();   // error: assign to all moved value: `pair`\n}",
-        "good_code": "void example(void) {\n    _Owned struct Pair pair;\n    pair.first = safe_malloc<int>(1);\n    pair.second = safe_malloc<int>(2);\n    int *_Owned a = pair.first;\n    int *_Owned b = pair.second;\n    // Reinitialize field by field\n    pair.first = safe_malloc<int>(3);\n    pair.second = safe_malloc<int>(4);\n    // ... use pair, a, b ...\n    free_owned<int>(a);\n    free_owned<int>(b);\n}"
+        "bad_code": "OWNED struct Pair {\n    int *OWNED first;\n    int *OWNED second;\n};\n\nvoid example(void) {\n    OWNED struct Pair pair;\n    pair.first = safe_malloc<int>(1);\n    pair.second = safe_malloc<int>(2);\n    int *OWNED a = pair.first;\n    int *OWNED b = pair.second;\n    pair = make_pair();   // error: assign to all moved value: `pair`\n}",
+        "good_code": "void example(void) {\n    OWNED struct Pair pair;\n    pair.first = safe_malloc<int>(1);\n    pair.second = safe_malloc<int>(2);\n    int *OWNED a = pair.first;\n    int *OWNED b = pair.second;\n    // Reinitialize field by field\n    pair.first = safe_malloc<int>(3);\n    pair.second = safe_malloc<int>(4);\n    // ... use pair, a, b ...\n    free_owned<int>(a);\n    free_owned<int>(b);\n}"
       },
       "keywords": [
         "all",
@@ -294,7 +294,7 @@
         "AssignUninitOwned"
       ],
       "category": "ownership",
-      "cause": "An assignment was made to a field of an `_Owned` struct that has not been initialized at all. BSC requires that the struct variable itself be in a known state before individual fields can be assigned. Assigning to a single field of a completely uninitialized struct leaves other fields in an indeterminate state, which can lead to double-free or leak issues when the struct goes out of scope.",
+      "cause": "An assignment was made to a field of an `OWNED` struct that has not been initialized at all. BSC requires that the struct variable itself be in a known state before individual fields can be assigned. Assigning to a single field of a completely uninitialized struct leaves other fields in an indeterminate state, which can lead to double-free or leak issues when the struct goes out of scope.",
       "fix_strategies": [
         {
           "strategy": "review",
@@ -302,8 +302,8 @@
         }
       ],
       "example": {
-        "bad_code": "_Owned struct Pair {\n    int *_Owned first;\n    int *_Owned second;\n};\n\nvoid example(void) {\n    _Owned struct Pair pair;\n    // pair is completely uninitialized\n    pair.first = safe_malloc<int>(1);   // error: assign to part of uninitialized value: `pair`\n}",
-        "good_code": "void example(void) {\n    _Owned struct Pair pair = { .first = safe_malloc<int>(1), .second = safe_malloc<int>(2) };\n    // Now pair is fully initialized\n    free_owned<int>(pair.first);\n    free_owned<int>(pair.second);\n}"
+        "bad_code": "OWNED struct Pair {\n    int *OWNED first;\n    int *OWNED second;\n};\n\nvoid example(void) {\n    OWNED struct Pair pair;\n    // pair is completely uninitialized\n    pair.first = safe_malloc<int>(1);   // error: assign to part of uninitialized value: `pair`\n}",
+        "good_code": "void example(void) {\n    OWNED struct Pair pair = { .first = safe_malloc<int>(1), .second = safe_malloc<int>(2) };\n    // Now pair is fully initialized\n    free_owned<int>(pair.first);\n    free_owned<int>(pair.second);\n}"
       },
       "keywords": [
         "assign",
@@ -317,7 +317,7 @@
       "code": "BSC-E0111",
       "diagnostic_name": "err_ownership_assign_field_owned",
       "severity": "error",
-      "message_template": "assign to part of _Owned value: `%0`",
+      "message_template": "assign to part of OWNED value: `%0`",
       "warning_flag": "-Wassign-owned",
       "group_path": [
         "BSCSafetyCheck",
@@ -325,7 +325,7 @@
         "AssignOwned"
       ],
       "category": "ownership",
-      "cause": "An assignment was made to a field of an `_Owned` struct when that field already holds an owned value. Overwriting the field would leak the memory it currently owns. Just as with reassigning a top-level `_Owned` pointer, BSC requires the field's current value to be freed or moved before a new value can be assigned to it.",
+      "cause": "An assignment was made to a field of an `OWNED` struct when that field already holds an owned value. Overwriting the field would leak the memory it currently owns. Just as with reassigning a top-level `OWNED` pointer, BSC requires the field's current value to be freed or moved before a new value can be assigned to it.",
       "fix_strategies": [
         {
           "strategy": "review",
@@ -333,11 +333,11 @@
         }
       ],
       "example": {
-        "bad_code": "_Owned struct Pair {\n    int *_Owned first;\n    int *_Owned second;\n};\n\nvoid example(void) {\n    _Owned struct Pair pair = { .first = safe_malloc<int>(1), .second = safe_malloc<int>(2) };\n    pair.first = safe_malloc<int>(3);   // error: assign to part of _Owned value: `pair`\n}",
-        "good_code": "void example(void) {\n    _Owned struct Pair pair = { .first = safe_malloc<int>(1), .second = safe_malloc<int>(2) };\n    free_owned<int>(pair.first);        // free the current value first\n    pair.first = safe_malloc<int>(3);   // OK: field was freed\n    free_owned<int>(pair.first);\n    free_owned<int>(pair.second);\n}"
+        "bad_code": "OWNED struct Pair {\n    int *OWNED first;\n    int *OWNED second;\n};\n\nvoid example(void) {\n    OWNED struct Pair pair = { .first = safe_malloc<int>(1), .second = safe_malloc<int>(2) };\n    pair.first = safe_malloc<int>(3);   // error: assign to part of OWNED value: `pair`\n}",
+        "good_code": "void example(void) {\n    OWNED struct Pair pair = { .first = safe_malloc<int>(1), .second = safe_malloc<int>(2) };\n    free_owned<int>(pair.first);        // free the current value first\n    pair.first = safe_malloc<int>(3);   // OK: field was freed\n    free_owned<int>(pair.first);\n    free_owned<int>(pair.second);\n}"
       },
       "keywords": [
-        "_Owned",
+        "OWNED",
         "assign",
         "field",
         "owned",
@@ -357,7 +357,7 @@
         "AssignMovedOwned"
       ],
       "category": "ownership",
-      "cause": "An assignment was made to a field of an `_Owned` struct whose ownership has been moved as a whole. Once the entire struct has been moved to another variable or consumed by a function, the original variable is invalid. Assigning to a field of a moved struct is not permitted because the struct itself no longer exists as a valid entity in the current scope.",
+      "cause": "An assignment was made to a field of an `OWNED` struct whose ownership has been moved as a whole. Once the entire struct has been moved to another variable or consumed by a function, the original variable is invalid. Assigning to a field of a moved struct is not permitted because the struct itself no longer exists as a valid entity in the current scope.",
       "fix_strategies": [
         {
           "strategy": "review",
@@ -365,8 +365,8 @@
         }
       ],
       "example": {
-        "bad_code": "_Owned struct Pair {\n    int *_Owned first;\n    int *_Owned second;\n};\n\nvoid example(void) {\n    _Owned struct Pair pair = { .first = safe_malloc<int>(1), .second = safe_malloc<int>(2) };\n    consume(pair);                       // pair is moved\n    pair.first = safe_malloc<int>(3);    // error: assign to part of moved value: `pair`\n}",
-        "good_code": "void example(void) {\n    _Owned struct Pair pair = { .first = safe_malloc<int>(1), .second = safe_malloc<int>(2) };\n    consume(pair);    // pair is moved\n    // Create a fresh struct instead\n    _Owned struct Pair pair2 = { .first = safe_malloc<int>(3), .second = safe_malloc<int>(4) };\n    consume(pair2);\n}"
+        "bad_code": "OWNED struct Pair {\n    int *OWNED first;\n    int *OWNED second;\n};\n\nvoid example(void) {\n    OWNED struct Pair pair = { .first = safe_malloc<int>(1), .second = safe_malloc<int>(2) };\n    consume(pair);                       // pair is moved\n    pair.first = safe_malloc<int>(3);    // error: assign to part of moved value: `pair`\n}",
+        "good_code": "void example(void) {\n    OWNED struct Pair pair = { .first = safe_malloc<int>(1), .second = safe_malloc<int>(2) };\n    consume(pair);    // pair is moved\n    // Create a fresh struct instead\n    OWNED struct Pair pair2 = { .first = safe_malloc<int>(3), .second = safe_malloc<int>(4) };\n    consume(pair2);\n}"
       },
       "keywords": [
         "assign",
@@ -379,7 +379,7 @@
       "code": "BSC-E0113",
       "diagnostic_name": "err_ownership_assign_field_subfield_owned",
       "severity": "error",
-      "message_template": "assign to subfield _Owned value: `%0`, %1 _Owned",
+      "message_template": "assign to subfield OWNED value: `%0`, %1 OWNED",
       "warning_flag": "-Wassign-owned",
       "group_path": [
         "BSCSafetyCheck",
@@ -387,7 +387,7 @@
         "AssignOwned"
       ],
       "category": "ownership",
-      "cause": "An assignment was attempted to a nested field (subfield) of an `_Owned` struct where the subfield or its parent still holds an owned value. This is the nested variant of BSC-E0111: when structs contain other structs with `_Owned` fields, the ownership tracking extends transitively. Overwriting a subfield that still owns memory would leak that memory.",
+      "cause": "An assignment was attempted to a nested field (subfield) of an `OWNED` struct where the subfield or its parent still holds an owned value. This is the nested variant of BSC-E0111: when structs contain other structs with `OWNED` fields, the ownership tracking extends transitively. Overwriting a subfield that still owns memory would leak that memory.",
       "fix_strategies": [
         {
           "strategy": "review",
@@ -395,11 +395,11 @@
         }
       ],
       "example": {
-        "bad_code": "_Owned struct Inner {\n    int *_Owned data;\n};\n\n_Owned struct Outer {\n    _Owned struct Inner inner;\n    int *_Owned other;\n};\n\nvoid example(void) {\n    _Owned struct Outer obj = { .inner = { .data = safe_malloc<int>(1) }, .other = safe_malloc<int>(2) };\n    obj.inner.data = safe_malloc<int>(3);   // error: assign to subfield _Owned value: `obj`, inner.data _Owned\n}",
-        "good_code": "void example(void) {\n    _Owned struct Outer obj = { .inner = { .data = safe_malloc<int>(1) }, .other = safe_malloc<int>(2) };\n    free_owned<int>(obj.inner.data);         // free current subfield value\n    obj.inner.data = safe_malloc<int>(3);    // OK: subfield was freed\n    free_owned<int>(obj.inner.data);\n    free_owned<int>(obj.other);\n}"
+        "bad_code": "OWNED struct Inner {\n    int *OWNED data;\n};\n\nOWNED struct Outer {\n    OWNED struct Inner inner;\n    int *OWNED other;\n};\n\nvoid example(void) {\n    OWNED struct Outer obj = { .inner = { .data = safe_malloc<int>(1) }, .other = safe_malloc<int>(2) };\n    obj.inner.data = safe_malloc<int>(3);   // error: assign to subfield OWNED value: `obj`, inner.data OWNED\n}",
+        "good_code": "void example(void) {\n    OWNED struct Outer obj = { .inner = { .data = safe_malloc<int>(1) }, .other = safe_malloc<int>(2) };\n    free_owned<int>(obj.inner.data);         // free current subfield value\n    obj.inner.data = safe_malloc<int>(3);    // OK: subfield was freed\n    free_owned<int>(obj.inner.data);\n    free_owned<int>(obj.other);\n}"
       },
       "keywords": [
-        "_Owned",
+        "OWNED",
         "assign",
         "field",
         "owned",
@@ -411,7 +411,7 @@
       "code": "BSC-E0114",
       "diagnostic_name": "err_ownership_cast_moved",
       "severity": "error",
-      "message_template": "invalid cast to `void * _Owned` of moved or uninitialized value: `%0`",
+      "message_template": "invalid cast to `void * OWNED` of moved or uninitialized value: `%0`",
       "warning_flag": "-Wcast-moved-owned",
       "group_path": [
         "BSCSafetyCheck",
@@ -420,7 +420,7 @@
         "CastMovedOwned"
       ],
       "category": "ownership",
-      "cause": "A cast to `void *_Owned` was attempted on a variable whose ownership has already been moved or that was never initialized. Casting a moved or uninitialized pointer to `void *_Owned` would create a dangling owned pointer, because the underlying memory is either owned elsewhere or does not exist. This would lead to double-free or use-after-free bugs.",
+      "cause": "A cast to `void *OWNED` was attempted on a variable whose ownership has already been moved or that was never initialized. Casting a moved or uninitialized pointer to `void *OWNED` would create a dangling owned pointer, because the underlying memory is either owned elsewhere or does not exist. This would lead to double-free or use-after-free bugs.",
       "fix_strategies": [
         {
           "strategy": "review",
@@ -428,11 +428,11 @@
         }
       ],
       "example": {
-        "bad_code": "void example(void) {\n    int *_Owned p = safe_malloc<int>(1);\n    int *_Owned q = p;                   // p is moved\n    void *_Owned v = (void *_Owned)p;    // error: invalid cast to `void * _Owned` of moved or uninitialized value: `p`\n}",
-        "good_code": "void example(void) {\n    int *_Owned p = safe_malloc<int>(1);\n    void *_Owned v = (void *_Owned)p;    // OK: p still owns memory\n    free_owned<void>(v);\n}"
+        "bad_code": "void example(void) {\n    int *OWNED p = safe_malloc<int>(1);\n    int *OWNED q = p;                   // p is moved\n    void *OWNED v = (void *OWNED)p;    // error: invalid cast to `void * OWNED` of moved or uninitialized value: `p`\n}",
+        "good_code": "void example(void) {\n    int *OWNED p = safe_malloc<int>(1);\n    void *OWNED v = (void *OWNED)p;    // OK: p still owns memory\n    free_owned<void>(v);\n}"
       },
       "keywords": [
-        "_Owned",
+        "OWNED",
         "cast",
         "invalid",
         "moved",
@@ -444,7 +444,7 @@
       "code": "BSC-E0115",
       "diagnostic_name": "err_ownership_cast_owned",
       "severity": "error",
-      "message_template": "invalid cast to `void * _Owned` of _Owned value: `%0`",
+      "message_template": "invalid cast to `void * OWNED` of OWNED value: `%0`",
       "warning_flag": "-Wcast-owned",
       "group_path": [
         "BSCSafetyCheck",
@@ -452,7 +452,7 @@
         "CastOwned"
       ],
       "category": "ownership",
-      "cause": "A cast to `void *_Owned` was attempted on a variable that currently owns memory. This cast would create a second `_Owned` reference to the same memory, violating the single-ownership invariant. The original variable would still appear to own the memory, leading to potential double-free when both the original and the cast result are freed.",
+      "cause": "A cast to `void *OWNED` was attempted on a variable that currently owns memory. This cast would create a second `OWNED` reference to the same memory, violating the single-ownership invariant. The original variable would still appear to own the memory, leading to potential double-free when both the original and the cast result are freed.",
       "fix_strategies": [
         {
           "strategy": "review",
@@ -460,11 +460,11 @@
         }
       ],
       "example": {
-        "bad_code": "void example(void) {\n    int *_Owned p = safe_malloc<int>(42);\n    void *_Owned v = (void *_Owned)p;    // error: invalid cast to `void * _Owned` of _Owned value: `p`\n    free_owned<int>(p);\n    free_owned<void>(v);                 // would be double-free\n}",
-        "good_code": "void example(void) {\n    int *_Owned p = safe_malloc<int>(42);\n    void *_Owned v = (void *_Owned)p;    // ownership transfers through the cast\n    // Do not use p after this point\n    free_owned<void>(v);\n}"
+        "bad_code": "void example(void) {\n    int *OWNED p = safe_malloc<int>(42);\n    void *OWNED v = (void *OWNED)p;    // error: invalid cast to `void * OWNED` of OWNED value: `p`\n    free_owned<int>(p);\n    free_owned<void>(v);                 // would be double-free\n}",
+        "good_code": "void example(void) {\n    int *OWNED p = safe_malloc<int>(42);\n    void *OWNED v = (void *OWNED)p;    // ownership transfers through the cast\n    // Do not use p after this point\n    free_owned<void>(v);\n}"
       },
       "keywords": [
-        "_Owned",
+        "OWNED",
         "cast",
         "invalid",
         "owned",
@@ -475,7 +475,7 @@
       "code": "BSC-E0116",
       "diagnostic_name": "err_ownership_cast_uninit",
       "severity": "error",
-      "message_template": "invalid cast to `void * _Owned` of uninit value: `%0`",
+      "message_template": "invalid cast to `void * OWNED` of uninit value: `%0`",
       "warning_flag": "-Wcast-owned",
       "group_path": [
         "BSCSafetyCheck",
@@ -483,7 +483,7 @@
         "CastOwned"
       ],
       "category": "ownership",
-      "cause": "A cast to `void *_Owned` was attempted on a variable that has never been initialized. The pointer contains an indeterminate value, and casting it to `void *_Owned` would create an owned pointer pointing to arbitrary memory. Any subsequent operation on this pointer (dereference, free) would cause undefined behavior.",
+      "cause": "A cast to `void *OWNED` was attempted on a variable that has never been initialized. The pointer contains an indeterminate value, and casting it to `void *OWNED` would create an owned pointer pointing to arbitrary memory. Any subsequent operation on this pointer (dereference, free) would cause undefined behavior.",
       "fix_strategies": [
         {
           "strategy": "review",
@@ -491,11 +491,11 @@
         }
       ],
       "example": {
-        "bad_code": "void example(void) {\n    int *_Owned p;\n    void *_Owned v = (void *_Owned)p;    // error: invalid cast to `void * _Owned` of uninit value: `p`\n}",
-        "good_code": "void example(void) {\n    int *_Owned p = safe_malloc<int>(42);\n    void *_Owned v = (void *_Owned)p;    // OK: p is initialized\n    free_owned<void>(v);\n}"
+        "bad_code": "void example(void) {\n    int *OWNED p;\n    void *OWNED v = (void *OWNED)p;    // error: invalid cast to `void * OWNED` of uninit value: `p`\n}",
+        "good_code": "void example(void) {\n    int *OWNED p = safe_malloc<int>(42);\n    void *OWNED v = (void *OWNED)p;    // OK: p is initialized\n    free_owned<void>(v);\n}"
       },
       "keywords": [
-        "_Owned",
+        "OWNED",
         "cast",
         "invalid",
         "ownership",
@@ -506,7 +506,7 @@
       "code": "BSC-E0117",
       "diagnostic_name": "err_ownership_cast_subfield_owned",
       "severity": "error",
-      "message_template": "invalid cast to `void * _Owned` of not all moved value: `%0`, %1 _Owned",
+      "message_template": "invalid cast to `void * OWNED` of not all moved value: `%0`, %1 OWNED",
       "warning_flag": "-Wcast-owned",
       "group_path": [
         "BSCSafetyCheck",
@@ -514,7 +514,7 @@
         "CastOwned"
       ],
       "category": "ownership",
-      "cause": "A cast to `void *_Owned` was attempted on an `_Owned` struct pointer where some fields have been moved but others still hold ownership. Casting the struct pointer to `void *_Owned` in this inconsistent state is not permitted because it is unclear whether the cast should transfer ownership of the remaining fields. The struct must be in a fully owned or fully moved state for a safe cast.",
+      "cause": "A cast to `void *OWNED` was attempted on an `OWNED` struct pointer where some fields have been moved but others still hold ownership. Casting the struct pointer to `void *OWNED` in this inconsistent state is not permitted because it is unclear whether the cast should transfer ownership of the remaining fields. The struct must be in a fully owned or fully moved state for a safe cast.",
       "fix_strategies": [
         {
           "strategy": "review",
@@ -522,11 +522,11 @@
         }
       ],
       "example": {
-        "bad_code": "_Owned struct Pair {\n    int *_Owned first;\n    int *_Owned second;\n};\n\nvoid example(void) {\n    _Owned struct Pair *_Owned pp = safe_malloc<_Owned struct Pair>((struct Pair){0});\n    int *_Owned a = pp->first;                  // first is moved\n    void *_Owned v = (void *_Owned)pp;          // error: invalid cast to `void * _Owned` of not all moved value: `pp`, second _Owned\n}",
-        "good_code": "void example(void) {\n    _Owned struct Pair *_Owned pp = safe_malloc<_Owned struct Pair>((struct Pair){0});\n    pp->first = safe_malloc<int>(1);\n    pp->second = safe_malloc<int>(2);\n    // Cast while fully owned\n    void *_Owned v = (void *_Owned)pp;\n    free_owned<void>(v);\n}"
+        "bad_code": "OWNED struct Pair {\n    int *OWNED first;\n    int *OWNED second;\n};\n\nvoid example(void) {\n    OWNED struct Pair *OWNED pp = safe_malloc<OWNED struct Pair>((struct Pair){0});\n    int *OWNED a = pp->first;                  // first is moved\n    void *OWNED v = (void *OWNED)pp;          // error: invalid cast to `void * OWNED` of not all moved value: `pp`, second OWNED\n}",
+        "good_code": "void example(void) {\n    OWNED struct Pair *OWNED pp = safe_malloc<OWNED struct Pair>((struct Pair){0});\n    pp->first = safe_malloc<int>(1);\n    pp->second = safe_malloc<int>(2);\n    // Cast while fully owned\n    void *OWNED v = (void *OWNED)pp;\n    free_owned<void>(v);\n}"
       },
       "keywords": [
-        "_Owned",
+        "OWNED",
         "cast",
         "invalid",
         "moved",
@@ -547,7 +547,7 @@
         "CheckMemoryLeak"
       ],
       "category": "ownership",
-      "cause": "An `_Owned` pointer variable goes out of scope while still owning heap memory. BSC requires that all `_Owned` pointers be either freed or moved before the end of their scope. If the pointer is not explicitly handled, the allocated memory is leaked. This is one of the most fundamental ownership errors and directly corresponds to a memory leak bug.",
+      "cause": "An `OWNED` pointer variable goes out of scope while still owning heap memory. BSC requires that all `OWNED` pointers be either freed or moved before the end of their scope. If the pointer is not explicitly handled, the allocated memory is leaked. This is one of the most fundamental ownership errors and directly corresponds to a memory leak bug.",
       "fix_strategies": [
         {
           "strategy": "review",
@@ -555,8 +555,8 @@
         }
       ],
       "example": {
-        "bad_code": "void example(void) {\n    int *_Owned p = safe_malloc<int>(42);\n    // p goes out of scope without being freed or moved\n}   // error: memory leak of value: `p`",
-        "good_code": "void example(void) {\n    int *_Owned p = safe_malloc<int>(42);\n    free_owned<int>(p);   // OK: ownership released\n}"
+        "bad_code": "void example(void) {\n    int *OWNED p = safe_malloc<int>(42);\n    // p goes out of scope without being freed or moved\n}   // error: memory leak of value: `p`",
+        "good_code": "void example(void) {\n    int *OWNED p = safe_malloc<int>(42);\n    free_owned<int>(p);   // OK: ownership released\n}"
       },
       "keywords": [
         "leak",
@@ -576,7 +576,7 @@
         "CheckMemoryLeak"
       ],
       "category": "ownership",
-      "cause": "An `_Owned` struct goes out of scope while one or more of its `_Owned` fields still own heap memory. Even if the struct itself was handled (e.g., some fields were moved), the remaining fields still hold allocations that are not freed. Each `_Owned` field in a struct must be individually freed or moved before the struct goes out of scope.",
+      "cause": "An `OWNED` struct goes out of scope while one or more of its `OWNED` fields still own heap memory. Even if the struct itself was handled (e.g., some fields were moved), the remaining fields still hold allocations that are not freed. Each `OWNED` field in a struct must be individually freed or moved before the struct goes out of scope.",
       "fix_strategies": [
         {
           "strategy": "review",
@@ -584,8 +584,8 @@
         }
       ],
       "example": {
-        "bad_code": "_Owned struct Pair {\n    int *_Owned first;\n    int *_Owned second;\n};\n\nvoid example(void) {\n    _Owned struct Pair pair = { .first = safe_malloc<int>(1), .second = safe_malloc<int>(2) };\n    free_owned<int>(pair.first);\n    // pair.second is not freed\n}   // error: field memory leak of value: `pair`, second leak",
-        "good_code": "void example(void) {\n    _Owned struct Pair pair = { .first = safe_malloc<int>(1), .second = safe_malloc<int>(2) };\n    free_owned<int>(pair.first);\n    free_owned<int>(pair.second);   // free all fields\n}"
+        "bad_code": "OWNED struct Pair {\n    int *OWNED first;\n    int *OWNED second;\n};\n\nvoid example(void) {\n    OWNED struct Pair pair = { .first = safe_malloc<int>(1), .second = safe_malloc<int>(2) };\n    free_owned<int>(pair.first);\n    // pair.second is not freed\n}   // error: field memory leak of value: `pair`, second leak",
+        "good_code": "void example(void) {\n    OWNED struct Pair pair = { .first = safe_malloc<int>(1), .second = safe_malloc<int>(2) };\n    free_owned<int>(pair.first);\n    free_owned<int>(pair.second);   // free all fields\n}"
       },
       "keywords": [
         "field",
@@ -598,7 +598,7 @@
       "code": "BSC-E0120",
       "diagnostic_name": "err_ownership_owned_struct_patially_moved",
       "severity": "error",
-      "message_template": "partially moved _Owned struct:`%0` at scope end, %1 moved",
+      "message_template": "partially moved OWNED struct:`%0` at scope end, %1 moved",
       "warning_flag": "-Wpartially-moved-struct",
       "group_path": [
         "BSCSafetyCheck",
@@ -606,7 +606,7 @@
         "PartiallyMovedStruct"
       ],
       "category": "ownership",
-      "cause": "An `_Owned` struct reached the end of its scope in a partially moved state: some fields had their ownership transferred while others were not freed or moved. This is related to but distinct from BSC-E0119. The compiler specifically flags that the struct is in an inconsistent state at scope end, meaning neither a full free nor a full move was performed. The unmoved fields leak and the struct is left in an invalid intermediate state.",
+      "cause": "An `OWNED` struct reached the end of its scope in a partially moved state: some fields had their ownership transferred while others were not freed or moved. This is related to but distinct from BSC-E0119. The compiler specifically flags that the struct is in an inconsistent state at scope end, meaning neither a full free nor a full move was performed. The unmoved fields leak and the struct is left in an invalid intermediate state.",
       "fix_strategies": [
         {
           "strategy": "review",
@@ -614,11 +614,11 @@
         }
       ],
       "example": {
-        "bad_code": "_Owned struct Pair {\n    int *_Owned first;\n    int *_Owned second;\n};\n\nvoid example(void) {\n    _Owned struct Pair pair = { .first = safe_malloc<int>(1), .second = safe_malloc<int>(2) };\n    int *_Owned a = pair.first;   // first is moved out\n    free_owned<int>(a);\n    // pair.second still owned, pair.first moved\n}   // error: partially moved _Owned struct:`pair` at scope end, first moved",
-        "good_code": "void example(void) {\n    _Owned struct Pair pair = { .first = safe_malloc<int>(1), .second = safe_malloc<int>(2) };\n    int *_Owned a = pair.first;\n    free_owned<int>(a);\n    free_owned<int>(pair.second);   // free the remaining field too\n}"
+        "bad_code": "OWNED struct Pair {\n    int *OWNED first;\n    int *OWNED second;\n};\n\nvoid example(void) {\n    OWNED struct Pair pair = { .first = safe_malloc<int>(1), .second = safe_malloc<int>(2) };\n    int *OWNED a = pair.first;   // first is moved out\n    free_owned<int>(a);\n    // pair.second still owned, pair.first moved\n}   // error: partially moved OWNED struct:`pair` at scope end, first moved",
+        "good_code": "void example(void) {\n    OWNED struct Pair pair = { .first = safe_malloc<int>(1), .second = safe_malloc<int>(2) };\n    int *OWNED a = pair.first;\n    free_owned<int>(a);\n    free_owned<int>(pair.second);   // free the remaining field too\n}"
       },
       "keywords": [
-        "_Owned",
+        "OWNED",
         "moved",
         "owned",
         "ownership",
@@ -632,7 +632,7 @@
       "code": "BSC-E0121",
       "diagnostic_name": "err_ownership_owned_struct_not_properly_freed",
       "severity": "error",
-      "message_template": "destructor for`%0` incorrect, %1 of _Owned type and needs to be handled manually",
+      "message_template": "destructor for`%0` incorrect, %1 of OWNED type and needs to be handled manually",
       "warning_flag": "-Wdestruct-owned-struct",
       "group_path": [
         "BSCSafetyCheck",
@@ -640,7 +640,7 @@
         "DestructOwnedStruct"
       ],
       "category": "ownership",
-      "cause": "The destructor defined for an `_Owned` struct does not properly handle all of the struct's `_Owned` fields. BSC verifies that destructors free or move every `_Owned` field in the struct. If any `_Owned` field is not explicitly handled within the destructor body, the compiler reports this error because those fields would leak when the destructor is called.",
+      "cause": "The destructor defined for an `OWNED` struct does not properly handle all of the struct's `OWNED` fields. BSC verifies that destructors free or move every `OWNED` field in the struct. If any `OWNED` field is not explicitly handled within the destructor body, the compiler reports this error because those fields would leak when the destructor is called.",
       "fix_strategies": [
         {
           "strategy": "review",
@@ -648,11 +648,11 @@
         }
       ],
       "example": {
-        "bad_code": "_Owned struct Pair {\n    int *_Owned first;\n    int *_Owned second;\n\n    void ~Pair(Pair this) {\n        free_owned<int>(this.first);\n        // forgot to free this.second\n    }\n};\n// error: destructor for`Pair` incorrect, second of _Owned type and needs to be handled manually",
-        "good_code": "_Owned struct Pair {\n    int *_Owned first;\n    int *_Owned second;\n\n    void ~Pair(Pair this) {\n        free_owned<int>(this.first);\n        free_owned<int>(this.second);   // handle all _Owned fields\n    }\n};"
+        "bad_code": "OWNED struct Pair {\n    int *OWNED first;\n    int *OWNED second;\n\n    void ~Pair(Pair this) {\n        free_owned<int>(this.first);\n        // forgot to free this.second\n    }\n};\n// error: destructor for`Pair` incorrect, second of OWNED type and needs to be handled manually",
+        "good_code": "OWNED struct Pair {\n    int *OWNED first;\n    int *OWNED second;\n\n    void ~Pair(Pair this) {\n        free_owned<int>(this.first);\n        free_owned<int>(this.second);   // handle all OWNED fields\n    }\n};"
       },
       "keywords": [
-        "_Owned",
+        "OWNED",
         "destructor",
         "freed",
         "handled",
@@ -666,9 +666,9 @@
       "code": "BSC-E0122",
       "diagnostic_name": "err_owned_decl",
       "severity": "error",
-      "message_template": "%0 cannot be qualified by '_Owned'",
+      "message_template": "%0 cannot be qualified by 'OWNED'",
       "category": "ownership",
-      "cause": "The `_Owned` qualifier was applied to a declaration that does not support ownership semantics. Not all declarations can be qualified with `_Owned`. For example, function declarations, typedef names, or certain storage classes may not be compatible with ownership tracking. The `_Owned` qualifier is only meaningful on pointer types that represent heap-allocated memory.",
+      "cause": "The `OWNED` qualifier was applied to a declaration that does not support ownership semantics. Not all declarations can be qualified with `OWNED`. For example, function declarations, typedef names, or certain storage classes may not be compatible with ownership tracking. The `OWNED` qualifier is only meaningful on pointer types that represent heap-allocated memory.",
       "fix_strategies": [
         {
           "strategy": "review",
@@ -676,11 +676,11 @@
         }
       ],
       "example": {
-        "bad_code": "_Owned int x = 42;           // error: x cannot be qualified by '_Owned'\n_Owned void func(void);      // error: func cannot be qualified by '_Owned'",
-        "good_code": "int x = 42;\nint *_Owned p = safe_malloc<int>(42);   // OK: _Owned on a pointer type\nfree_owned<int>(p);"
+        "bad_code": "OWNED int x = 42;           // error: x cannot be qualified by 'OWNED'\nOWNED void func(void);      // error: func cannot be qualified by 'OWNED'",
+        "good_code": "int x = 42;\nint *OWNED p = safe_malloc<int>(42);   // OK: OWNED on a pointer type\nfree_owned<int>(p);"
       },
       "keywords": [
-        "_Owned",
+        "OWNED",
         "decl",
         "owned",
         "qualified"
@@ -692,7 +692,7 @@
       "severity": "error",
       "message_template": "%select{type of %2 cannot qualified by '%1' |type of %2 cannot qualified by '%1', %3 contains '%1' type |type of %2 cannot qualified by '%1'(even indirectly), %3 contains '%1' type}0",
       "category": "ownership",
-      "cause": "The compiler detected that a type is being qualified with `_Owned` (or contains `_Owned` indirectly through nested types) in a context where this is not allowed. BSC performs deep type inspection and tracks `_Owned` qualifiers through nested structs, typedefs, and pointer chains. If an `_Owned` type appears at a nesting level where ownership cannot be properly tracked, this error is emitted. The three message variants correspond to: direct qualification error, direct containment of `_Owned`, and indirect (transitive) containment of `_Owned`.",
+      "cause": "The compiler detected that a type is being qualified with `OWNED` (or contains `OWNED` indirectly through nested types) in a context where this is not allowed. BSC performs deep type inspection and tracks `OWNED` qualifiers through nested structs, typedefs, and pointer chains. If an `OWNED` type appears at a nesting level where ownership cannot be properly tracked, this error is emitted. The three message variants correspond to: direct qualification error, direct containment of `OWNED`, and indirect (transitive) containment of `OWNED`.",
       "fix_strategies": [
         {
           "strategy": "review",
@@ -700,8 +700,8 @@
         }
       ],
       "example": {
-        "bad_code": "// Suppose Container has an _Owned field\nstruct Container {\n    int *_Owned data;\n};\n\nvoid func(struct Container c);   // error: type of c cannot qualified by '_Owned', data contains '_Owned' type",
-        "good_code": "struct Container {\n    int *_Owned data;\n};\n\nvoid func(struct Container *_Owned c) {   // OK: pass by owned pointer\n    free_owned<int>(c->data);\n    free_owned<struct Container>(c);\n}"
+        "bad_code": "// Suppose Container has an OWNED field\nstruct Container {\n    int *OWNED data;\n};\n\nvoid func(struct Container c);   // error: type of c cannot qualified by 'OWNED', data contains 'OWNED' type",
+        "good_code": "struct Container {\n    int *OWNED data;\n};\n\nvoid func(struct Container *OWNED c) {   // OK: pass by owned pointer\n    free_owned<int>(c->data);\n    free_owned<struct Container>(c);\n}"
       },
       "keywords": [
         "check",
@@ -720,7 +720,7 @@
       "severity": "error",
       "message_template": "cannot cast %0 to %1",
       "category": "ownership",
-      "cause": "A function pointer cast was attempted between two function pointer types that have incompatible `_Owned` qualifiers in their parameter or return types. Function pointer casts that change ownership semantics are dangerous because the caller and callee would disagree about who owns the memory. For example, casting a function that takes a non-owned pointer to one that takes an `_Owned` pointer could lead to double-free or leak.",
+      "cause": "A function pointer cast was attempted between two function pointer types that have incompatible `OWNED` qualifiers in their parameter or return types. Function pointer casts that change ownership semantics are dangerous because the caller and callee would disagree about who owns the memory. For example, casting a function that takes a non-owned pointer to one that takes an `OWNED` pointer could lead to double-free or leak.",
       "fix_strategies": [
         {
           "strategy": "review",
@@ -728,8 +728,8 @@
         }
       ],
       "example": {
-        "bad_code": "typedef void (*FreeFunc)(int *_Owned);\ntypedef void (*PlainFunc)(int *);\n\nvoid my_func(int *p) { /* ... */ }\n\nvoid example(void) {\n    FreeFunc f = (FreeFunc)my_func;   // error: cannot cast void (*)(int *) to void (*)(int *_Owned)\n}",
-        "good_code": "typedef void (*FreeFunc)(int *_Owned);\n\nvoid my_func(int *_Owned p) {\n    free_owned<int>(p);\n}\n\nvoid example(void) {\n    FreeFunc f = my_func;   // OK: signatures match\n}"
+        "bad_code": "typedef void (*FreeFunc)(int *OWNED);\ntypedef void (*PlainFunc)(int *);\n\nvoid my_func(int *p) { /* ... */ }\n\nvoid example(void) {\n    FreeFunc f = (FreeFunc)my_func;   // error: cannot cast void (*)(int *) to void (*)(int *OWNED)\n}",
+        "good_code": "typedef void (*FreeFunc)(int *OWNED);\n\nvoid my_func(int *OWNED p) {\n    free_owned<int>(p);\n}\n\nvoid example(void) {\n    FreeFunc f = my_func;   // OK: signatures match\n}"
       },
       "keywords": [
         "funcPtr",
@@ -741,9 +741,9 @@
       "code": "BSC-E0125",
       "diagnostic_name": "err_owned_qualcheck_incompatible",
       "severity": "error",
-      "message_template": "incompatible _Owned types, cannot cast %0 to %1",
+      "message_template": "incompatible OWNED types, cannot cast %0 to %1",
       "category": "ownership",
-      "cause": "A cast was attempted between two pointer types with incompatible `_Owned` qualifications. BSC enforces that casts preserve ownership semantics: you cannot cast a non-owned pointer to an `_Owned` pointer (which would fabricate ownership) or cast an `_Owned` pointer to a non-owned pointer (which would silently discard ownership and leak memory). Only compatible ownership-preserving casts are allowed.",
+      "cause": "A cast was attempted between two pointer types with incompatible `OWNED` qualifications. BSC enforces that casts preserve ownership semantics: you cannot cast a non-owned pointer to an `OWNED` pointer (which would fabricate ownership) or cast an `OWNED` pointer to a non-owned pointer (which would silently discard ownership and leak memory). Only compatible ownership-preserving casts are allowed.",
       "fix_strategies": [
         {
           "strategy": "review",
@@ -751,11 +751,11 @@
         }
       ],
       "example": {
-        "bad_code": "void example(void) {\n    int *p = (int *)malloc(sizeof(int));\n    int *_Owned q = (int *_Owned)p;   // error: incompatible _Owned types, cannot cast int * to int *_Owned\n}",
-        "good_code": "void example(void) {\n    int *_Owned p = safe_malloc<int>(0);   // OK: safe_malloc returns _Owned\n    free_owned<int>(p);\n}"
+        "bad_code": "void example(void) {\n    int *p = (int *)malloc(sizeof(int));\n    int *OWNED q = (int *OWNED)p;   // error: incompatible OWNED types, cannot cast int * to int *OWNED\n}",
+        "good_code": "void example(void) {\n    int *OWNED p = safe_malloc<int>(0);   // OK: safe_malloc returns OWNED\n    free_owned<int>(p);\n}"
       },
       "keywords": [
-        "_Owned",
+        "OWNED",
         "incompatible",
         "owned",
         "qualcheck",
@@ -766,9 +766,9 @@
       "code": "BSC-E0126",
       "diagnostic_name": "err_owned_temporary_memLeak",
       "severity": "error",
-      "message_template": "memory leak because temporary variable '%0' is _Owned or indirect _Owned type, please fix it",
+      "message_template": "memory leak because temporary variable '%0' is OWNED or indirect OWNED type, please fix it",
       "category": "ownership",
-      "cause": "A temporary (unnamed or short-lived) variable of `_Owned` type or a type that indirectly contains `_Owned` fields was created but its result was not captured. Since temporary values are destroyed at the end of the full expression, any `_Owned` memory they hold would be leaked. BSC detects this pattern and requires that the result of expressions producing `_Owned` types be stored in a named variable so the ownership can be properly managed.",
+      "cause": "A temporary (unnamed or short-lived) variable of `OWNED` type or a type that indirectly contains `OWNED` fields was created but its result was not captured. Since temporary values are destroyed at the end of the full expression, any `OWNED` memory they hold would be leaked. BSC detects this pattern and requires that the result of expressions producing `OWNED` types be stored in a named variable so the ownership can be properly managed.",
       "fix_strategies": [
         {
           "strategy": "review",
@@ -776,11 +776,11 @@
         }
       ],
       "example": {
-        "bad_code": "_Owned struct Data {\n    int *_Owned value;\n};\n\n_Owned struct Data make_data(void);\n\nvoid example(void) {\n    make_data();   // error: memory leak because temporary variable 'make_data()' is _Owned or indirect _Owned type, please fix it\n}",
-        "good_code": "void example(void) {\n    _Owned struct Data d = make_data();   // capture the result\n    free_owned<int>(d.value);             // properly free\n}"
+        "bad_code": "OWNED struct Data {\n    int *OWNED value;\n};\n\nOWNED struct Data make_data(void);\n\nvoid example(void) {\n    make_data();   // error: memory leak because temporary variable 'make_data()' is OWNED or indirect OWNED type, please fix it\n}",
+        "good_code": "void example(void) {\n    OWNED struct Data d = make_data();   // capture the result\n    free_owned<int>(d.value);             // properly free\n}"
       },
       "keywords": [
-        "_Owned",
+        "OWNED",
         "indirect",
         "memLeak",
         "memory",
@@ -801,7 +801,7 @@
         "OwnedQualifierType"
       ],
       "category": "ownership",
-      "cause": "The `_Owned` qualifier was applied to a non-pointer type. The `_Owned` qualifier is only meaningful on pointer types because it indicates that the pointer is responsible for the lifetime of the heap memory it points to. Applying `_Owned` to an integer, float, struct (non-pointer), or other non-pointer type has no meaningful ownership semantics and is rejected by the compiler.",
+      "cause": "The `OWNED` qualifier was applied to a non-pointer type. The `OWNED` qualifier is only meaningful on pointer types because it indicates that the pointer is responsible for the lifetime of the heap memory it points to. Applying `OWNED` to an integer, float, struct (non-pointer), or other non-pointer type has no meaningful ownership semantics and is rejected by the compiler.",
       "fix_strategies": [
         {
           "strategy": "review",
@@ -809,8 +809,8 @@
         }
       ],
       "example": {
-        "bad_code": "void example(void) {\n    int _Owned x = 42;       // error: type of x cannot be qualified by '_Owned'\n    float _Owned f = 3.14;   // error: type of f cannot be qualified by '_Owned'\n}",
-        "good_code": "void example(void) {\n    int x = 42;\n    int *_Owned p = safe_malloc<int>(42);   // OK: _Owned on pointer type\n    free_owned<int>(p);\n}"
+        "bad_code": "void example(void) {\n    int OWNED x = 42;       // error: type of x cannot be qualified by 'OWNED'\n    float OWNED f = 3.14;   // error: type of f cannot be qualified by 'OWNED'\n}",
+        "good_code": "void example(void) {\n    int x = 42;\n    int *OWNED p = safe_malloc<int>(42);   // OK: OWNED on pointer type\n    free_owned<int>(p);\n}"
       },
       "keywords": [
         "non",
@@ -824,7 +824,7 @@
       "code": "BSC-E0128",
       "diagnostic_name": "err_owned_and_borrow_conflict",
       "severity": "error",
-      "message_template": "cannot combine '_Owned' and '_Borrow' qualifiers on the same type",
+      "message_template": "cannot combine 'OWNED' and 'BORROW' qualifiers on the same type",
       "warning_flag": "-Wowned-qualifier-type",
       "group_path": [
         "BSCSafetyCheck",
@@ -832,7 +832,7 @@
         "OwnedQualifierType"
       ],
       "category": "ownership",
-      "cause": "Both `_Owned` and `_Borrow` qualifiers were applied to the same type. These qualifiers are mutually exclusive: `_Owned` means the pointer owns its memory and is responsible for freeing it, while `_Borrow` means the pointer is a temporary, non-owning reference to memory owned elsewhere. A pointer cannot simultaneously own and not own the memory it points to.",
+      "cause": "Both `OWNED` and `BORROW` qualifiers were applied to the same type. These qualifiers are mutually exclusive: `OWNED` means the pointer owns its memory and is responsible for freeing it, while `BORROW` means the pointer is a temporary, non-owning reference to memory owned elsewhere. A pointer cannot simultaneously own and not own the memory it points to.",
       "fix_strategies": [
         {
           "strategy": "review",
@@ -840,12 +840,12 @@
         }
       ],
       "example": {
-        "bad_code": "void example(void) {\n    int *_Owned _Borrow p;   // error: cannot combine '_Owned' and '_Borrow' qualifiers on the same type\n}",
-        "good_code": "void example(void) {\n    int *_Owned p = safe_malloc<int>(42);\n    int *_Borrow b = &*p;   // borrow from p\n    // Use b for temporary access\n    free_owned<int>(p);      // p owns the memory\n}"
+        "bad_code": "void example(void) {\n    int *OWNED BORROW p;   // error: cannot combine 'OWNED' and 'BORROW' qualifiers on the same type\n}",
+        "good_code": "void example(void) {\n    int *OWNED p = safe_malloc<int>(42);\n    int *BORROW b = &*p;   // borrow from p\n    // Use b for temporary access\n    free_owned<int>(p);      // p owns the memory\n}"
       },
       "keywords": [
-        "_Borrow",
-        "_Owned",
+        "BORROW",
+        "OWNED",
         "and",
         "borrow",
         "combine",
@@ -860,7 +860,7 @@
       "severity": "error",
       "message_template": "invalid operands to binary expression (%0 and %1)",
       "category": "ownership",
-      "cause": "A binary operator (such as `+`, `-`, `<`, `>`, `==`) was applied to one or more `_Owned` pointer operands. BSC does not allow arithmetic or comparison operations on `_Owned` pointers because these operations could produce interior pointers that do not represent the start of an allocation. Freeing such an interior pointer would cause undefined behavior. Comparison is also restricted to prevent reliance on pointer identity for owned values.",
+      "cause": "A binary operator (such as `+`, `-`, `<`, `>`, `==`) was applied to one or more `OWNED` pointer operands. BSC does not allow arithmetic or comparison operations on `OWNED` pointers because these operations could produce interior pointers that do not represent the start of an allocation. Freeing such an interior pointer would cause undefined behavior. Comparison is also restricted to prevent reliance on pointer identity for owned values.",
       "fix_strategies": [
         {
           "strategy": "review",
@@ -868,8 +868,8 @@
         }
       ],
       "example": {
-        "bad_code": "void example(void) {\n    int *_Owned p = safe_malloc<int>(42);\n    int *_Owned q = safe_malloc<int>(43);\n    if (p == q) { /* ... */ }   // error: invalid operands to binary expression (int *_Owned and int *_Owned)\n    free_owned<int>(p);\n    free_owned<int>(q);\n}",
-        "good_code": "void example(void) {\n    int *_Owned p = safe_malloc<int>(42);\n    int *_Owned q = safe_malloc<int>(43);\n    if (*p == *q) { /* ... */ }   // OK: compare values, not pointers\n    free_owned<int>(p);\n    free_owned<int>(q);\n}"
+        "bad_code": "void example(void) {\n    int *OWNED p = safe_malloc<int>(42);\n    int *OWNED q = safe_malloc<int>(43);\n    if (p == q) { /* ... */ }   // error: invalid operands to binary expression (int *OWNED and int *OWNED)\n    free_owned<int>(p);\n    free_owned<int>(q);\n}",
+        "good_code": "void example(void) {\n    int *OWNED p = safe_malloc<int>(42);\n    int *OWNED q = safe_malloc<int>(43);\n    if (*p == *q) { /* ... */ }   // OK: compare values, not pointers\n    free_owned<int>(p);\n    free_owned<int>(q);\n}"
       },
       "keywords": [
         "binOp",
@@ -887,7 +887,7 @@
       "severity": "error",
       "message_template": "invalid operands to unary expression (%0)",
       "category": "ownership",
-      "cause": "A unary operator (such as `++`, `--`, or unary `-`) was applied to an `_Owned` pointer. Incrementing or decrementing an `_Owned` pointer would change it to point to an interior location within (or outside) the allocation, making it impossible to correctly free the memory. BSC prohibits any unary operation that would alter the value of an `_Owned` pointer away from the original allocation address.",
+      "cause": "A unary operator (such as `++`, `--`, or unary `-`) was applied to an `OWNED` pointer. Incrementing or decrementing an `OWNED` pointer would change it to point to an interior location within (or outside) the allocation, making it impossible to correctly free the memory. BSC prohibits any unary operation that would alter the value of an `OWNED` pointer away from the original allocation address.",
       "fix_strategies": [
         {
           "strategy": "review",
@@ -895,8 +895,8 @@
         }
       ],
       "example": {
-        "bad_code": "void example(void) {\n    int *_Owned p = safe_malloc<int>(42);\n    p++;                  // error: invalid operands to unary expression (int *_Owned)\n    free_owned<int>(p);   // would free wrong address\n}",
-        "good_code": "void example(void) {\n    int *_Owned p = safe_malloc<int>(42);\n    int *_Borrow b = &*p;\n    b++;                   // OK: arithmetic on borrow\n    free_owned<int>(p);    // p still points to allocation start\n}"
+        "bad_code": "void example(void) {\n    int *OWNED p = safe_malloc<int>(42);\n    p++;                  // error: invalid operands to unary expression (int *OWNED)\n    free_owned<int>(p);   // would free wrong address\n}",
+        "good_code": "void example(void) {\n    int *OWNED p = safe_malloc<int>(42);\n    int *BORROW b = &*p;\n    b++;                   // OK: arithmetic on borrow\n    free_owned<int>(p);    // p still points to allocation start\n}"
       },
       "keywords": [
         "expression",
@@ -912,9 +912,9 @@
       "code": "BSC-E0131",
       "diagnostic_name": "err_typecheck_invalid_owned_arrsub",
       "severity": "error",
-      "message_template": "_Owned pointer type (%0) do not support ArraySubscript operate",
+      "message_template": "OWNED pointer type (%0) do not support ArraySubscript operate",
       "category": "ownership",
-      "cause": "The array subscript operator (`[]`) was applied to an `_Owned` pointer. In C, `p[i]` is equivalent to `*(p + i)`, which involves pointer arithmetic. Since `_Owned` pointers must always point to the exact start of their allocation, array subscript operations are not allowed on them. This restriction prevents the creation of interior pointers that cannot be correctly freed.",
+      "cause": "The array subscript operator (`[]`) was applied to an `OWNED` pointer. In C, `p[i]` is equivalent to `*(p + i)`, which involves pointer arithmetic. Since `OWNED` pointers must always point to the exact start of their allocation, array subscript operations are not allowed on them. This restriction prevents the creation of interior pointers that cannot be correctly freed.",
       "fix_strategies": [
         {
           "strategy": "review",
@@ -922,11 +922,11 @@
         }
       ],
       "example": {
-        "bad_code": "void example(void) {\n    int *_Owned arr = safe_malloc<int>(0);   // allocate array\n    arr[2] = 42;   // error: _Owned pointer type (int *_Owned) do not support ArraySubscript operate\n}",
-        "good_code": "void example(void) {\n    int *_Owned arr = safe_malloc<int>(0);\n    int *_Borrow b = &*arr;\n    b[2] = 42;              // OK: subscript on borrow\n    free_owned<int>(arr);\n}"
+        "bad_code": "void example(void) {\n    int *OWNED arr = safe_malloc<int>(0);   // allocate array\n    arr[2] = 42;   // error: OWNED pointer type (int *OWNED) do not support ArraySubscript operate\n}",
+        "good_code": "void example(void) {\n    int *OWNED arr = safe_malloc<int>(0);\n    int *BORROW b = &*arr;\n    b[2] = 42;              // OK: subscript on borrow\n    free_owned<int>(arr);\n}"
       },
       "keywords": [
-        "_Owned",
+        "OWNED",
         "arraysubscript",
         "arrsub",
         "invalid",
@@ -948,7 +948,7 @@
         "AssignBorrowed"
       ],
       "category": "borrow",
-      "cause": "You attempted to write to a variable while an outstanding borrow (via a `_Borrow`\npointer) still exists. The borrow guarantees the pointed-to value will not change\nfor the lifetime of the borrow. Assigning through the original name would violate\nthat guarantee and could cause the borrower to observe unexpected mutations.",
+      "cause": "You attempted to write to a variable while an outstanding borrow (via a `BORROW`\npointer) still exists. The borrow guarantees the pointed-to value will not change\nfor the lifetime of the borrow. Assigning through the original name would violate\nthat guarantee and could cause the borrower to observe unexpected mutations.",
       "fix_strategies": [
         {
           "strategy": "end",
@@ -960,8 +960,8 @@
         }
       ],
       "example": {
-        "bad_code": "void f(void) {\n    int x = 10;\n    const int *_Borrow bp = &_Const x;  // immutable borrow of x\n    x = 20;          // ERROR: cannot assign to 'x' because it is borrowed\n    printf(\"%d\", *bp);\n}",
-        "good_code": "void f(void) {\n    int x = 10;\n    {\n        const int *_Borrow bp = &_Const x;\n        printf(\"%d\", *bp);\n    }\n    x = 20;  // OK: borrow has ended\n}"
+        "bad_code": "void f(void) {\n    int x = 10;\n    const int *BORROW bp = &BSC_CONST x;  // immutable borrow of x\n    x = 20;          // ERROR: cannot assign to 'x' because it is borrowed\n    printf(\"%d\", *bp);\n}",
+        "good_code": "void f(void) {\n    int x = 10;\n    {\n        const int *BORROW bp = &BSC_CONST x;\n        printf(\"%d\", *bp);\n    }\n    x = 20;  // OK: borrow has ended\n}"
       },
       "keywords": [
         "assign",
@@ -982,7 +982,7 @@
         "MoveBorrowed"
       ],
       "category": "borrow",
-      "cause": "Moving an `_Owned` value transfers ownership and invalidates the source. If any\nborrow exists that points into that value, the move would leave the borrow dangling.\nBSC prohibits moves while any borrow (mutable or immutable) is active on the value.",
+      "cause": "Moving an `OWNED` value transfers ownership and invalidates the source. If any\nborrow exists that points into that value, the move would leave the borrow dangling.\nBSC prohibits moves while any borrow (mutable or immutable) is active on the value.",
       "fix_strategies": [
         {
           "strategy": "end",
@@ -994,8 +994,8 @@
         }
       ],
       "example": {
-        "bad_code": "void f(void) {\n    int *_Owned p = safe_malloc<int>(42);\n    const int *_Borrow bp = &_Const *p;\n    int *_Owned q = p;   // ERROR: cannot move out of 'p' because it is borrowed\n    printf(\"%d\", *bp);\n}",
-        "good_code": "void f(void) {\n    int *_Owned p = safe_malloc<int>(42);\n    {\n        const int *_Borrow bp = &_Const *p;\n        printf(\"%d\", *bp);\n    }\n    int *_Owned q = p;  // OK: borrow has ended\n    free_owned<int>(q);\n}"
+        "bad_code": "void f(void) {\n    int *OWNED p = safe_malloc<int>(42);\n    const int *BORROW bp = &BSC_CONST *p;\n    int *OWNED q = p;   // ERROR: cannot move out of 'p' because it is borrowed\n    printf(\"%d\", *bp);\n}",
+        "good_code": "void f(void) {\n    int *OWNED p = safe_malloc<int>(42);\n    {\n        const int *BORROW bp = &BSC_CONST *p;\n        printf(\"%d\", *bp);\n    }\n    int *OWNED q = p;  // OK: borrow has ended\n    free_owned<int>(q);\n}"
       },
       "keywords": [
         "borrow",
@@ -1028,8 +1028,8 @@
         }
       ],
       "example": {
-        "bad_code": "void f(void) {\n    int x = 5;\n    int *_Borrow mp = &_Mut x;  // mutable borrow of x\n    int y = x;       // ERROR: cannot use 'x' because it was mutably borrowed\n    *mp = 10;\n}",
-        "good_code": "void f(void) {\n    int x = 5;\n    int *_Borrow mp = &_Mut x;\n    int y = *mp;     // OK: read through the borrow\n    *mp = 10;\n}"
+        "bad_code": "void f(void) {\n    int x = 5;\n    int *BORROW mp = &MUT x;  // mutable borrow of x\n    int y = x;       // ERROR: cannot use 'x' because it was mutably borrowed\n    *mp = 10;\n}",
+        "good_code": "void f(void) {\n    int x = 5;\n    int *BORROW mp = &MUT x;\n    int y = *mp;     // OK: read through the borrow\n    *mp = 10;\n}"
       },
       "keywords": [
         "borrow",
@@ -1064,8 +1064,8 @@
         }
       ],
       "example": {
-        "bad_code": "void f(void) {\n    int x = 1;\n    int *_Borrow m1 = &_Mut x;\n    int *_Borrow m2 = &_Mut x;  // ERROR: cannot borrow 'x' as mutable more than once\n    *m1 = 2;\n    *m2 = 3;\n}",
-        "good_code": "void f(void) {\n    int x = 1;\n    {\n        int *_Borrow m1 = &_Mut x;\n        *m1 = 2;\n    }\n    {\n        int *_Borrow m2 = &_Mut x;\n        *m2 = 3;\n    }\n}"
+        "bad_code": "void f(void) {\n    int x = 1;\n    int *BORROW m1 = &MUT x;\n    int *BORROW m2 = &MUT x;  // ERROR: cannot borrow 'x' as mutable more than once\n    *m1 = 2;\n    *m2 = 3;\n}",
+        "good_code": "void f(void) {\n    int x = 1;\n    {\n        int *BORROW m1 = &MUT x;\n        *m1 = 2;\n    }\n    {\n        int *BORROW m2 = &MUT x;\n        *m2 = 3;\n    }\n}"
       },
       "keywords": [
         "borrow",
@@ -1100,8 +1100,8 @@
         }
       ],
       "example": {
-        "bad_code": "void f(void) {\n    int x = 1;\n    int *_Borrow mp = &_Mut x;\n    const int *_Borrow bp = &_Const x;  // ERROR: cannot borrow 'x' as immutable\n                                         //        because it is also borrowed as mutable\n    *mp = 2;\n    printf(\"%d\", *bp);\n}",
-        "good_code": "void f(void) {\n    int x = 1;\n    {\n        int *_Borrow mp = &_Mut x;\n        *mp = 2;\n    }\n    const int *_Borrow bp = &_Const x;  // OK: mutable borrow has ended\n    printf(\"%d\", *bp);\n}"
+        "bad_code": "void f(void) {\n    int x = 1;\n    int *BORROW mp = &MUT x;\n    const int *BORROW bp = &BSC_CONST x;  // ERROR: cannot borrow 'x' as immutable\n                                         //        because it is also borrowed as mutable\n    *mp = 2;\n    printf(\"%d\", *bp);\n}",
+        "good_code": "void f(void) {\n    int x = 1;\n    {\n        int *BORROW mp = &MUT x;\n        *mp = 2;\n    }\n    const int *BORROW bp = &BSC_CONST x;  // OK: mutable borrow has ended\n    printf(\"%d\", *bp);\n}"
       },
       "keywords": [
         "borrow",
@@ -1137,8 +1137,8 @@
         }
       ],
       "example": {
-        "bad_code": "void f(void) {\n    int x = 1;\n    const int *_Borrow bp = &_Const x;\n    int *_Borrow mp = &_Mut x;  // ERROR: cannot borrow 'x' as mutable\n                                 //        because it is also borrowed as immutable\n    *mp = 2;\n    printf(\"%d\", *bp);\n}",
-        "good_code": "void f(void) {\n    int x = 1;\n    {\n        const int *_Borrow bp = &_Const x;\n        printf(\"%d\", *bp);\n    }\n    int *_Borrow mp = &_Mut x;  // OK: immutable borrow has ended\n    *mp = 2;\n}"
+        "bad_code": "void f(void) {\n    int x = 1;\n    const int *BORROW bp = &BSC_CONST x;\n    int *BORROW mp = &MUT x;  // ERROR: cannot borrow 'x' as mutable\n                                 //        because it is also borrowed as immutable\n    *mp = 2;\n    printf(\"%d\", *bp);\n}",
+        "good_code": "void f(void) {\n    int x = 1;\n    {\n        const int *BORROW bp = &BSC_CONST x;\n        printf(\"%d\", *bp);\n    }\n    int *BORROW mp = &MUT x;  // OK: immutable borrow has ended\n    *mp = 2;\n}"
       },
       "keywords": [
         "borrow",
@@ -1162,11 +1162,11 @@
         "ReturnLocalBorrow"
       ],
       "category": "borrow",
-      "cause": "Local variables are destroyed when the function returns. Returning a `_Borrow`\npointer to a local variable would create a dangling pointer: the caller would\nreceive a reference to memory that is no longer valid. BSC detects this at compile\ntime and rejects it.",
+      "cause": "Local variables are destroyed when the function returns. Returning a `BORROW`\npointer to a local variable would create a dangling pointer: the caller would\nreceive a reference to memory that is no longer valid. BSC detects this at compile\ntime and rejects it.",
       "fix_strategies": [
         {
           "strategy": "return",
-          "description": "Return an `_Owned` pointer to heap-allocated memory instead."
+          "description": "Return an `OWNED` pointer to heap-allocated memory instead."
         },
         {
           "strategy": "pass",
@@ -1178,8 +1178,8 @@
         }
       ],
       "example": {
-        "bad_code": "const int *_Borrow bad(void) {\n    int x = 42;\n    return &_Const x;  // ERROR: cannot return reference to local variable 'x'\n}",
-        "good_code": "int *_Owned good_heap(void) {\n    int *_Owned p = safe_malloc<int>(42);\n    return p;  // OK: ownership transferred to caller\n}\n\nint good_copy(void) {\n    int x = 42;\n    return x;  // OK: returned by value\n}"
+        "bad_code": "const int *BORROW bad(void) {\n    int x = 42;\n    return &BSC_CONST x;  // ERROR: cannot return reference to local variable 'x'\n}",
+        "good_code": "int *OWNED good_heap(void) {\n    int *OWNED p = safe_malloc<int>(42);\n    return p;  // OK: ownership transferred to caller\n}\n\nint good_copy(void) {\n    int x = 42;\n    return x;  // OK: returned by value\n}"
       },
       "keywords": [
         "borrow",
@@ -1213,8 +1213,8 @@
         }
       ],
       "example": {
-        "bad_code": "void f(void) {\n    const int *_Borrow bp;\n    {\n        int x = 10;\n        bp = &_Const x;  // ERROR: 'x' does not live long enough\n    }\n    // x is destroyed here, but bp still references it\n    printf(\"%d\", *bp);\n}",
-        "good_code": "void f(void) {\n    int x = 10;\n    const int *_Borrow bp = &_Const x;\n    printf(\"%d\", *bp);  // OK: x is still alive\n}"
+        "bad_code": "void f(void) {\n    const int *BORROW bp;\n    {\n        int x = 10;\n        bp = &BSC_CONST x;  // ERROR: 'x' does not live long enough\n    }\n    // x is destroyed here, but bp still references it\n    printf(\"%d\", *bp);\n}",
+        "good_code": "void f(void) {\n    int x = 10;\n    const int *BORROW bp = &BSC_CONST x;\n    printf(\"%d\", *bp);  // OK: x is still alive\n}"
       },
       "keywords": [
         "borrow",
@@ -1230,7 +1230,7 @@
       "severity": "error",
       "message_template": "borrow pointer variable '%0' lives longer than target variable",
       "category": "borrow",
-      "cause": "The `_Borrow` pointer variable has a lifetime that extends beyond the lifetime of\nthe variable it borrows from. When the target variable is destroyed, the borrow\npointer becomes dangling. This is the legacy checker's equivalent of BSC-E0208.",
+      "cause": "The `BORROW` pointer variable has a lifetime that extends beyond the lifetime of\nthe variable it borrows from. When the target variable is destroyed, the borrow\npointer becomes dangling. This is the legacy checker's equivalent of BSC-E0208.",
       "fix_strategies": [
         {
           "strategy": "ensure",
@@ -1242,8 +1242,8 @@
         }
       ],
       "example": {
-        "bad_code": "void f(void) {\n    const int *_Borrow bp;\n    {\n        int val = 100;\n        bp = &_Const val;\n    }\n    // ERROR: borrow pointer variable 'bp' lives longer than target variable\n    printf(\"%d\", *bp);\n}",
-        "good_code": "void f(void) {\n    int val = 100;\n    const int *_Borrow bp = &_Const val;\n    printf(\"%d\", *bp);  // OK: val outlives bp\n}"
+        "bad_code": "void f(void) {\n    const int *BORROW bp;\n    {\n        int val = 100;\n        bp = &BSC_CONST val;\n    }\n    // ERROR: borrow pointer variable 'bp' lives longer than target variable\n    printf(\"%d\", *bp);\n}",
+        "good_code": "void f(void) {\n    int val = 100;\n    const int *BORROW bp = &BSC_CONST val;\n    printf(\"%d\", *bp);  // OK: val outlives bp\n}"
       },
       "keywords": [
         "borrow",
@@ -1262,7 +1262,7 @@
       "severity": "error",
       "message_template": "There should be at most one mutable borrow targeting to '%0' at the same time",
       "category": "borrow",
-      "cause": "This is the legacy checker's version of BSC-E0204. Two or more mutable `_Borrow`\npointers targeting the same variable exist simultaneously, which violates the\nexclusivity rule for mutable borrows.",
+      "cause": "This is the legacy checker's version of BSC-E0204. Two or more mutable `BORROW`\npointers targeting the same variable exist simultaneously, which violates the\nexclusivity rule for mutable borrows.",
       "fix_strategies": [
         {
           "strategy": "use",
@@ -1270,8 +1270,8 @@
         }
       ],
       "example": {
-        "bad_code": "void f(void) {\n    int x = 5;\n    int *_Borrow a = &_Mut x;\n    int *_Borrow b = &_Mut x;\n    // ERROR: There should be at most one mutable borrow targeting to 'x'\n    //        at the same time\n    *a = 1;\n    *b = 2;\n}",
-        "good_code": "void f(void) {\n    int x = 5;\n    {\n        int *_Borrow a = &_Mut x;\n        *a = 1;\n    }\n    int *_Borrow b = &_Mut x;  // OK: previous borrow ended\n    *b = 2;\n}"
+        "bad_code": "void f(void) {\n    int x = 5;\n    int *BORROW a = &MUT x;\n    int *BORROW b = &MUT x;\n    // ERROR: There should be at most one mutable borrow targeting to 'x'\n    //        at the same time\n    *a = 1;\n    *b = 2;\n}",
+        "good_code": "void f(void) {\n    int x = 5;\n    {\n        int *BORROW a = &MUT x;\n        *a = 1;\n    }\n    int *BORROW b = &MUT x;  // OK: previous borrow ended\n    *b = 2;\n}"
       },
       "keywords": [
         "borrow",
@@ -1290,11 +1290,11 @@
       "severity": "error",
       "message_template": "Return value cannot be a borrow from local variable '%0'",
       "category": "borrow",
-      "cause": "This is the legacy checker's version of BSC-E0207. The function returns a `_Borrow`\npointer that references a local variable. Once the function returns, the local is\ndestroyed and the returned pointer is dangling.",
+      "cause": "This is the legacy checker's version of BSC-E0207. The function returns a `BORROW`\npointer that references a local variable. Once the function returns, the local is\ndestroyed and the returned pointer is dangling.",
       "fix_strategies": [
         {
           "strategy": "return",
-          "description": "Return an `_Owned` pointer to heap-allocated memory."
+          "description": "Return an `OWNED` pointer to heap-allocated memory."
         },
         {
           "strategy": "return",
@@ -1302,8 +1302,8 @@
         }
       ],
       "example": {
-        "bad_code": "int *_Borrow bad(void) {\n    int local = 99;\n    return &_Mut local;\n    // ERROR: Return value cannot be a borrow from local variable 'local'\n}",
-        "good_code": "int *_Owned good(void) {\n    int *_Owned p = safe_malloc<int>(99);\n    return p;  // OK: ownership transferred\n}"
+        "bad_code": "int *BORROW bad(void) {\n    int local = 99;\n    return &MUT local;\n    // ERROR: Return value cannot be a borrow from local variable 'local'\n}",
+        "good_code": "int *OWNED good(void) {\n    int *OWNED p = safe_malloc<int>(99);\n    return p;  // OK: ownership transferred\n}"
       },
       "keywords": [
         "borrow",
@@ -1331,8 +1331,8 @@
         }
       ],
       "example": {
-        "bad_code": "void f(void) {\n    int x = 10;\n    const int *_Borrow bp = &_Const x;\n    x = 20;  // ERROR: Can not modify 'x' because be borrowed\n    printf(\"%d\", *bp);\n}",
-        "good_code": "void f(void) {\n    int x = 10;\n    {\n        const int *_Borrow bp = &_Const x;\n        printf(\"%d\", *bp);\n    }\n    x = 20;  // OK: borrow has ended\n}"
+        "bad_code": "void f(void) {\n    int x = 10;\n    const int *BORROW bp = &BSC_CONST x;\n    x = 20;  // ERROR: Can not modify 'x' because be borrowed\n    printf(\"%d\", *bp);\n}",
+        "good_code": "void f(void) {\n    int x = 10;\n    {\n        const int *BORROW bp = &BSC_CONST x;\n        printf(\"%d\", *bp);\n    }\n    x = 20;  // OK: borrow has ended\n}"
       },
       "keywords": [
         "after",
@@ -1359,8 +1359,8 @@
         }
       ],
       "example": {
-        "bad_code": "void f(void) {\n    int x = 7;\n    int *_Borrow mp = &_Mut x;\n    int val = x;  // ERROR: Can not read 'x' because be mut borrowed\n    *mp = 10;\n}",
-        "good_code": "void f(void) {\n    int x = 7;\n    int *_Borrow mp = &_Mut x;\n    int val = *mp;  // OK: reading through the borrow\n    *mp = 10;\n}"
+        "bad_code": "void f(void) {\n    int x = 7;\n    int *BORROW mp = &MUT x;\n    int val = x;  // ERROR: Can not read 'x' because be mut borrowed\n    *mp = 10;\n}",
+        "good_code": "void f(void) {\n    int x = 7;\n    int *BORROW mp = &MUT x;\n    int val = *mp;  // OK: reading through the borrow\n    *mp = 10;\n}"
       },
       "keywords": [
         "after",
@@ -1382,7 +1382,7 @@
         "AssignBorrowed"
       ],
       "category": "borrow",
-      "cause": "The `_Borrow` pointer has expired -- the value it was borrowing from has gone out\nof scope or has been moved. Using an expired borrow is equivalent to dereferencing\na dangling pointer, so BSC rejects it at compile time.",
+      "cause": "The `BORROW` pointer has expired -- the value it was borrowing from has gone out\nof scope or has been moved. Using an expired borrow is equivalent to dereferencing\na dangling pointer, so BSC rejects it at compile time.",
       "fix_strategies": [
         {
           "strategy": "ensure",
@@ -1394,8 +1394,8 @@
         }
       ],
       "example": {
-        "bad_code": "void f(void) {\n    const int *_Borrow bp;\n    {\n        int x = 42;\n        bp = &_Const x;\n    }\n    printf(\"%d\", *bp);  // ERROR: Can not use 'bp' because expired\n}",
-        "good_code": "void f(void) {\n    int x = 42;\n    const int *_Borrow bp = &_Const x;\n    printf(\"%d\", *bp);  // OK: x is still in scope\n}"
+        "bad_code": "void f(void) {\n    const int *BORROW bp;\n    {\n        int x = 42;\n        bp = &BSC_CONST x;\n    }\n    printf(\"%d\", *bp);  // ERROR: Can not use 'bp' because expired\n}",
+        "good_code": "void f(void) {\n    int x = 42;\n    const int *BORROW bp = &BSC_CONST x;\n    printf(\"%d\", *bp);  // OK: x is still in scope\n}"
       },
       "keywords": [
         "borrow",
@@ -1408,21 +1408,21 @@
       "code": "BSC-E0215",
       "diagnostic_name": "err_borrow_on_borrow",
       "severity": "error",
-      "message_template": "%0 on a '_Borrow' qualified type is not allowed",
+      "message_template": "%0 on a 'BORROW' qualified type is not allowed",
       "category": "borrow",
-      "cause": "Certain qualifiers or operations cannot be applied to a type that is already\n`_Borrow` qualified. For instance, applying `_Owned` on top of `_Borrow` is\ncontradictory: a pointer is either owning or borrowing, not both.",
+      "cause": "Certain qualifiers or operations cannot be applied to a type that is already\n`BORROW` qualified. For instance, applying `OWNED` on top of `BORROW` is\ncontradictory: a pointer is either owning or borrowing, not both.",
       "fix_strategies": [
         {
           "strategy": "remove",
-          "description": "Remove the conflicting qualifier. Decide whether the pointer should be `_Owned` or `_Borrow`."
+          "description": "Remove the conflicting qualifier. Decide whether the pointer should be `OWNED` or `BORROW`."
         }
       ],
       "example": {
-        "bad_code": "void f(int *_Borrow bp) {\n    int *_Owned _Borrow p = bp;\n    // ERROR: _Owned on a '_Borrow' qualified type is not allowed\n}",
-        "good_code": "void f(int *_Borrow bp) {\n    int *_Borrow p = bp;  // OK: just _Borrow\n}"
+        "bad_code": "void f(int *BORROW bp) {\n    int *OWNED BORROW p = bp;\n    // ERROR: OWNED on a 'BORROW' qualified type is not allowed\n}",
+        "good_code": "void f(int *BORROW bp) {\n    int *BORROW p = bp;  // OK: just BORROW\n}"
       },
       "keywords": [
-        "_Borrow",
+        "BORROW",
         "allowed",
         "borrow",
         "qualified"
@@ -1432,25 +1432,25 @@
       "code": "BSC-E0216",
       "diagnostic_name": "err_move_borrow",
       "severity": "error",
-      "message_template": "_Borrow type does not allow move ownership",
+      "message_template": "BORROW type does not allow move ownership",
       "category": "borrow",
-      "cause": "`_Borrow` pointers do not own the data they point to. You cannot transfer ownership\nof a `_Borrow` pointer because there is no ownership to transfer. Only `_Owned`\npointers can be moved.",
+      "cause": "`BORROW` pointers do not own the data they point to. You cannot transfer ownership\nof a `BORROW` pointer because there is no ownership to transfer. Only `OWNED`\npointers can be moved.",
       "fix_strategies": [
         {
           "strategy": "pass",
-          "description": "Pass the borrow as a `_Borrow` parameter instead of an `_Owned` parameter."
+          "description": "Pass the borrow as a `BORROW` parameter instead of an `OWNED` parameter."
         },
         {
           "strategy": "if",
-          "description": "If ownership transfer is needed, use an `_Owned` pointer from the start."
+          "description": "If ownership transfer is needed, use an `OWNED` pointer from the start."
         }
       ],
       "example": {
-        "bad_code": "void consume(int *_Owned p) {\n    free_owned<int>(p);\n}\n\nvoid f(void) {\n    int x = 10;\n    int *_Borrow bp = &_Mut x;\n    consume(bp);  // ERROR: _Borrow type does not allow move ownership\n}",
-        "good_code": "void use_val(int *_Borrow p) {\n    printf(\"%d\", *p);\n}\n\nvoid f(void) {\n    int x = 10;\n    int *_Borrow bp = &_Mut x;\n    use_val(bp);  // OK: passing a borrow as a borrow\n}"
+        "bad_code": "void consume(int *OWNED p) {\n    free_owned<int>(p);\n}\n\nvoid f(void) {\n    int x = 10;\n    int *BORROW bp = &MUT x;\n    consume(bp);  // ERROR: BORROW type does not allow move ownership\n}",
+        "good_code": "void use_val(int *BORROW p) {\n    printf(\"%d\", *p);\n}\n\nvoid f(void) {\n    int x = 10;\n    int *BORROW bp = &MUT x;\n    use_val(bp);  // OK: passing a borrow as a borrow\n}"
       },
       "keywords": [
-        "_Borrow",
+        "BORROW",
         "allow",
         "borrow",
         "move",
@@ -1463,11 +1463,11 @@
       "severity": "error",
       "message_template": "incompatible borrow types, cannot cast %0 to %1",
       "category": "borrow",
-      "cause": "You attempted to cast between pointer types whose `_Borrow` qualifications are\nincompatible. BSC tracks borrow qualifiers as part of the type system and does\nnot allow implicit or explicit casts that would violate borrow safety.",
+      "cause": "You attempted to cast between pointer types whose `BORROW` qualifications are\nincompatible. BSC tracks borrow qualifiers as part of the type system and does\nnot allow implicit or explicit casts that would violate borrow safety.",
       "fix_strategies": [
         {
           "strategy": "avoid",
-          "description": "Avoid casting between `_Borrow` and `_Owned` types."
+          "description": "Avoid casting between `BORROW` and `OWNED` types."
         },
         {
           "strategy": "redesign",
@@ -1475,8 +1475,8 @@
         }
       ],
       "example": {
-        "bad_code": "void f(void) {\n    int x = 10;\n    const int *_Borrow bp = &_Const x;\n    int *_Owned op = (int *_Owned)bp;\n    // ERROR: incompatible borrow types, cannot cast 'const int *_Borrow' to 'int *_Owned'\n}",
-        "good_code": "void f(void) {\n    int *_Owned op = safe_malloc<int>(10);\n    // work with op as _Owned directly\n    free_owned<int>(op);\n}"
+        "bad_code": "void f(void) {\n    int x = 10;\n    const int *BORROW bp = &BSC_CONST x;\n    int *OWNED op = (int *OWNED)bp;\n    // ERROR: incompatible borrow types, cannot cast 'const int *BORROW' to 'int *OWNED'\n}",
+        "good_code": "void f(void) {\n    int *OWNED op = safe_malloc<int>(10);\n    // work with op as OWNED directly\n    free_owned<int>(op);\n}"
       },
       "keywords": [
         "borrow",
@@ -1491,7 +1491,7 @@
       "severity": "error",
       "message_template": "incompatible borrow types, %0 and %1 cannot be compared",
       "category": "borrow",
-      "cause": "You attempted to compare two pointers whose `_Borrow` qualifications are\nincompatible. BSC disallows comparisons between pointers with mismatched borrow\nqualifiers because such comparisons are semantically meaningless and usually\nindicate a logic error.",
+      "cause": "You attempted to compare two pointers whose `BORROW` qualifications are\nincompatible. BSC disallows comparisons between pointers with mismatched borrow\nqualifiers because such comparisons are semantically meaningless and usually\nindicate a logic error.",
       "fix_strategies": [
         {
           "strategy": "compare",
@@ -1503,8 +1503,8 @@
         }
       ],
       "example": {
-        "bad_code": "void f(void) {\n    int x = 10;\n    int *_Owned op = safe_malloc<int>(10);\n    int *_Borrow bp = &_Mut x;\n    if (op == bp) { }\n    // ERROR: incompatible borrow types, 'int *_Owned' and 'int *_Borrow' cannot be compared\n    free_owned<int>(op);\n}",
-        "good_code": "void f(void) {\n    int x = 10;\n    int y = 20;\n    int *_Borrow bp1 = &_Mut x;\n    int *_Borrow bp2 = &_Mut y;\n    if (bp1 == bp2) { }  // OK: same qualifier\n}"
+        "bad_code": "void f(void) {\n    int x = 10;\n    int *OWNED op = safe_malloc<int>(10);\n    int *BORROW bp = &MUT x;\n    if (op == bp) { }\n    // ERROR: incompatible borrow types, 'int *OWNED' and 'int *BORROW' cannot be compared\n    free_owned<int>(op);\n}",
+        "good_code": "void f(void) {\n    int x = 10;\n    int y = 20;\n    int *BORROW bp1 = &MUT x;\n    int *BORROW bp2 = &MUT y;\n    if (bp1 == bp2) { }  // OK: same qualifier\n}"
       },
       "keywords": [
         "borrow",
@@ -1519,13 +1519,13 @@
       "code": "BSC-E0219",
       "diagnostic_name": "err_typecheck_invalid_borrow_not_pointer",
       "severity": "error",
-      "message_template": "_Borrow type requires a pointer or reference (%0 is invalid)",
+      "message_template": "BORROW type requires a pointer or reference (%0 is invalid)",
       "category": "borrow",
-      "cause": "The `_Borrow` qualifier can only be applied to pointer types. Applying `_Borrow` to\na non-pointer type such as `int` or a struct value is invalid because borrowing is\na concept that applies to indirection -- a borrow is a reference to data owned\nelsewhere.",
+      "cause": "The `BORROW` qualifier can only be applied to pointer types. Applying `BORROW` to\na non-pointer type such as `int` or a struct value is invalid because borrowing is\na concept that applies to indirection -- a borrow is a reference to data owned\nelsewhere.",
       "fix_strategies": [
         {
           "strategy": "apply",
-          "description": "Apply `_Borrow` only to pointer types."
+          "description": "Apply `BORROW` only to pointer types."
         },
         {
           "strategy": "if",
@@ -1533,11 +1533,11 @@
         }
       ],
       "example": {
-        "bad_code": "void f(void) {\n    int _Borrow x = 10;\n    // ERROR: _Borrow type requires a pointer or reference ('int _Borrow' is invalid)\n}",
-        "good_code": "void f(void) {\n    int val = 10;\n    int *_Borrow bp = &_Const val;  // OK: _Borrow on a pointer type\n}"
+        "bad_code": "void f(void) {\n    int BORROW x = 10;\n    // ERROR: BORROW type requires a pointer or reference ('int BORROW' is invalid)\n}",
+        "good_code": "void f(void) {\n    int val = 10;\n    int *BORROW bp = &BSC_CONST val;  // OK: BORROW on a pointer type\n}"
       },
       "keywords": [
-        "_Borrow",
+        "BORROW",
         "borrow",
         "invalid",
         "not",
@@ -1551,25 +1551,25 @@
       "code": "BSC-E0220",
       "diagnostic_name": "err_typecheck_borrow_func",
       "severity": "error",
-      "message_template": "no _Borrow qualified type found in the function parameters, the return type is not allowed to be _Borrow qualified",
+      "message_template": "no BORROW qualified type found in the function parameters, the return type is not allowed to be BORROW qualified",
       "category": "borrow",
-      "cause": "A function that returns a `_Borrow` pointer must receive at least one `_Borrow`\nparameter, because the returned borrow must refer to data that outlives the\nfunction call. If no parameter is `_Borrow` qualified, the only possible source\nfor the returned borrow would be a local variable, which is always invalid.",
+      "cause": "A function that returns a `BORROW` pointer must receive at least one `BORROW`\nparameter, because the returned borrow must refer to data that outlives the\nfunction call. If no parameter is `BORROW` qualified, the only possible source\nfor the returned borrow would be a local variable, which is always invalid.",
       "fix_strategies": [
         {
           "strategy": "add",
-          "description": "Add a `_Borrow` parameter that the return value can borrow from."
+          "description": "Add a `BORROW` parameter that the return value can borrow from."
         },
         {
           "strategy": "change",
-          "description": "Change the return type to `_Owned` and transfer ownership instead."
+          "description": "Change the return type to `OWNED` and transfer ownership instead."
         }
       ],
       "example": {
-        "bad_code": "int *_Borrow bad(int *_Owned p) {\n    // ERROR: no _Borrow qualified type found in the function parameters,\n    //        the return type is not allowed to be _Borrow qualified\n    return &_Const *p;\n}",
-        "good_code": "int *_Borrow good(int *_Borrow p) {\n    return p;  // OK: returned borrow comes from a _Borrow parameter\n}"
+        "bad_code": "int *BORROW bad(int *OWNED p) {\n    // ERROR: no BORROW qualified type found in the function parameters,\n    //        the return type is not allowed to be BORROW qualified\n    return &BSC_CONST *p;\n}",
+        "good_code": "int *BORROW good(int *BORROW p) {\n    return p;  // OK: returned borrow comes from a BORROW parameter\n}"
       },
       "keywords": [
-        "_Borrow",
+        "BORROW",
         "allowed",
         "borrow",
         "func",
@@ -1583,9 +1583,9 @@
       "code": "BSC-E0221",
       "diagnostic_name": "err_typecheck_borrow_subscript",
       "severity": "error",
-      "message_template": "subscript of _Borrow pointer is not allowed",
+      "message_template": "subscript of BORROW pointer is not allowed",
       "category": "borrow",
-      "cause": "`_Borrow` pointers represent a borrow of a single value, not an array. Array\nsubscript operations (`bp[i]`) on a `_Borrow` pointer are disallowed because BSC\ncannot verify that the subscript stays within the bounds of valid memory. This\nprevents out-of-bounds access through borrowed pointers.",
+      "cause": "`BORROW` pointers represent a borrow of a single value, not an array. Array\nsubscript operations (`bp[i]`) on a `BORROW` pointer are disallowed because BSC\ncannot verify that the subscript stays within the bounds of valid memory. This\nprevents out-of-bounds access through borrowed pointers.",
       "fix_strategies": [
         {
           "strategy": "access",
@@ -1597,11 +1597,11 @@
         }
       ],
       "example": {
-        "bad_code": "void f(int *_Borrow bp) {\n    int val = bp[1];  // ERROR: subscript of _Borrow pointer is not allowed\n}",
-        "good_code": "void f(int *_Borrow bp) {\n    int val = *bp;  // OK: single-value dereference\n}"
+        "bad_code": "void f(int *BORROW bp) {\n    int val = bp[1];  // ERROR: subscript of BORROW pointer is not allowed\n}",
+        "good_code": "void f(int *BORROW bp) {\n    int val = *bp;  // OK: single-value dereference\n}"
       },
       "keywords": [
-        "_Borrow",
+        "BORROW",
         "allowed",
         "borrow",
         "pointer",
@@ -1613,13 +1613,13 @@
       "code": "BSC-E0222",
       "diagnostic_name": "err_funcPtr_incompatible",
       "severity": "error",
-      "message_template": "incompatible _Borrow function pointer types, cannot cast %0 to %1",
+      "message_template": "incompatible BORROW function pointer types, cannot cast %0 to %1",
       "category": "borrow",
-      "cause": "You attempted to cast between function pointer types that have different `_Borrow`\nqualifications on their parameters or return types. BSC prevents this because\nchanging the borrow qualifier on a function pointer could lead to incorrect\nlifetime tracking when the function is called through the cast pointer.",
+      "cause": "You attempted to cast between function pointer types that have different `BORROW`\nqualifications on their parameters or return types. BSC prevents this because\nchanging the borrow qualifier on a function pointer could lead to incorrect\nlifetime tracking when the function is called through the cast pointer.",
       "fix_strategies": [
         {
           "strategy": "use",
-          "description": "Use function pointers with matching `_Borrow` qualifications."
+          "description": "Use function pointers with matching `BORROW` qualifications."
         },
         {
           "strategy": "wrap",
@@ -1627,11 +1627,11 @@
         }
       ],
       "example": {
-        "bad_code": "typedef int *_Borrow (*fn_borrow)(int *_Borrow);\ntypedef int *_Owned (*fn_owned)(int *_Owned);\n\nvoid f(void) {\n    fn_borrow fb = some_func;\n    fn_owned fo = (fn_owned)fb;\n    // ERROR: incompatible _Borrow function pointer types, cannot cast\n    //        'fn_borrow' to 'fn_owned'\n}",
-        "good_code": "typedef int *_Borrow (*fn_borrow)(int *_Borrow);\n\nvoid f(fn_borrow fb) {\n    int x = 10;\n    int *_Borrow bp = &_Mut x;\n    int *_Borrow result = fb(bp);  // OK: types match\n}"
+        "bad_code": "typedef int *BORROW (*fn_borrow)(int *BORROW);\ntypedef int *OWNED (*fn_owned)(int *OWNED);\n\nvoid f(void) {\n    fn_borrow fb = some_func;\n    fn_owned fo = (fn_owned)fb;\n    // ERROR: incompatible BORROW function pointer types, cannot cast\n    //        'fn_borrow' to 'fn_owned'\n}",
+        "good_code": "typedef int *BORROW (*fn_borrow)(int *BORROW);\n\nvoid f(fn_borrow fb) {\n    int x = 10;\n    int *BORROW bp = &MUT x;\n    int *BORROW result = fb(bp);  // OK: types match\n}"
       },
       "keywords": [
-        "_Borrow",
+        "BORROW",
         "funcPtr",
         "function",
         "incompatible",
@@ -1643,21 +1643,21 @@
       "code": "BSC-E0223",
       "diagnostic_name": "err_borrow_not_init",
       "severity": "error",
-      "message_template": "variable declarations of _Borrow qualified must be initialized",
+      "message_template": "variable declarations of BORROW qualified must be initialized",
       "category": "borrow",
-      "cause": "A `_Borrow` pointer must always refer to valid data. An uninitialized `_Borrow`\nvariable would be a dangling reference from the start. BSC requires that every\n`_Borrow` variable is initialized at the point of declaration to ensure it\nimmediately references valid memory.",
+      "cause": "A `BORROW` pointer must always refer to valid data. An uninitialized `BORROW`\nvariable would be a dangling reference from the start. BSC requires that every\n`BORROW` variable is initialized at the point of declaration to ensure it\nimmediately references valid memory.",
       "fix_strategies": [
         {
           "strategy": "initialize",
-          "description": "Initialize the `_Borrow` variable at declaration."
+          "description": "Initialize the `BORROW` variable at declaration."
         }
       ],
       "example": {
-        "bad_code": "void f(void) {\n    int *_Borrow bp;  // ERROR: variable declarations of _Borrow qualified must be initialized\n    int x = 10;\n    bp = &_Const x;\n}",
-        "good_code": "void f(void) {\n    int x = 10;\n    int *_Borrow bp = &_Const x;  // OK: initialized at declaration\n}"
+        "bad_code": "void f(void) {\n    int *BORROW bp;  // ERROR: variable declarations of BORROW qualified must be initialized\n    int x = 10;\n    bp = &BSC_CONST x;\n}",
+        "good_code": "void f(void) {\n    int x = 10;\n    int *BORROW bp = &BSC_CONST x;  // OK: initialized at declaration\n}"
       },
       "keywords": [
-        "_Borrow",
+        "BORROW",
         "borrow",
         "declarations",
         "init",
@@ -1671,13 +1671,13 @@
       "code": "BSC-E0224",
       "diagnostic_name": "err_mut_expr_unmodifiable",
       "severity": "error",
-      "message_template": "the expression after '&_Mut' must be modifiable",
+      "message_template": "the expression after '&MUT' must be modifiable",
       "category": "borrow",
-      "cause": "The `&_Mut` operator creates a mutable borrow, which allows writing to the\nreferenced value. The target expression must therefore be a modifiable lvalue.\nTaking a mutable borrow of a `const` variable, a literal, or any other\nnon-modifiable expression is invalid.",
+      "cause": "The `&MUT` operator creates a mutable borrow, which allows writing to the\nreferenced value. The target expression must therefore be a modifiable lvalue.\nTaking a mutable borrow of a `const` variable, a literal, or any other\nnon-modifiable expression is invalid.",
       "fix_strategies": [
         {
           "strategy": "use",
-          "description": "Use `&_Const` if you only need to read the value."
+          "description": "Use `&BSC_CONST` if you only need to read the value."
         },
         {
           "strategy": "remove",
@@ -1685,11 +1685,11 @@
         }
       ],
       "example": {
-        "bad_code": "void f(const int x) {\n    int *_Borrow mp = &_Mut x;\n    // ERROR: the expression after '&_Mut' must be modifiable\n}",
-        "good_code": "void f(int x) {\n    int *_Borrow mp = &_Mut x;  // OK: x is modifiable\n    *mp = 42;\n}"
+        "bad_code": "void f(const int x) {\n    int *BORROW mp = &MUT x;\n    // ERROR: the expression after '&MUT' must be modifiable\n}",
+        "good_code": "void f(int x) {\n    int *BORROW mp = &MUT x;  // OK: x is modifiable\n    *mp = 42;\n}"
       },
       "keywords": [
-        "_Mut",
+        "MUT",
         "after",
         "expr",
         "expression",
@@ -1702,13 +1702,13 @@
       "code": "BSC-E0225",
       "diagnostic_name": "err_mut_expr_func",
       "severity": "error",
-      "message_template": "'&_Mut' for function pointer is not allowed",
+      "message_template": "'&MUT' for function pointer is not allowed",
       "category": "borrow",
-      "cause": "Function pointers refer to code, not data. Taking a mutable borrow of a function\npointer with `&_Mut` is meaningless because you cannot mutate a function's code\nthrough a borrow. BSC prohibits this to prevent confusion and misuse.",
+      "cause": "Function pointers refer to code, not data. Taking a mutable borrow of a function\npointer with `&MUT` is meaningless because you cannot mutate a function's code\nthrough a borrow. BSC prohibits this to prevent confusion and misuse.",
       "fix_strategies": [
         {
           "strategy": "use",
-          "description": "Use `&_Const` if you need a reference to the function pointer for reading."
+          "description": "Use `&BSC_CONST` if you need a reference to the function pointer for reading."
         },
         {
           "strategy": "pass",
@@ -1716,11 +1716,11 @@
         }
       ],
       "example": {
-        "bad_code": "void my_func(void) { }\n\nvoid f(void) {\n    void (*fp)(void) = my_func;\n    void (**_Borrow mp)(void) = &_Mut fp;\n    // ERROR: '&_Mut' for function pointer is not allowed\n}",
+        "bad_code": "void my_func(void) { }\n\nvoid f(void) {\n    void (*fp)(void) = my_func;\n    void (**BORROW mp)(void) = &MUT fp;\n    // ERROR: '&MUT' for function pointer is not allowed\n}",
         "good_code": "void my_func(void) { }\n\nvoid call_it(void (*fn)(void)) {\n    fn();  // OK: passed by value\n}\n\nvoid f(void) {\n    call_it(my_func);\n}"
       },
       "keywords": [
-        "_Mut",
+        "MUT",
         "allowed",
         "expr",
         "func",
@@ -1735,7 +1735,7 @@
       "severity": "error",
       "message_template": "global or static variables are not allowed to be mutably borrowed within the safe zone",
       "category": "borrow",
-      "cause": "Within a `_Safe` function or `_Safe` block, mutable borrows of global or static\nvariables are prohibited. Global and static variables can be accessed from multiple\nthreads or re-entrant calls; allowing mutable borrows in safe code would undermine\nthe data-race prevention that safe zones provide.",
+      "cause": "Within a `SAFE` function or `SAFE` block, mutable borrows of global or static\nvariables are prohibited. Global and static variables can be accessed from multiple\nthreads or re-entrant calls; allowing mutable borrows in safe code would undermine\nthe data-race prevention that safe zones provide.",
       "fix_strategies": [
         {
           "strategy": "move",
@@ -1751,8 +1751,8 @@
         }
       ],
       "example": {
-        "bad_code": "int global_counter = 0;\n\n_Safe void increment(void) {\n    int *_Borrow mp = &_Mut global_counter;\n    // ERROR: global or static variables are not allowed to be mutably\n    //        borrowed within the safe zone\n    *mp += 1;\n}",
-        "good_code": "void increment(int *_Borrow counter) {\n    *counter += 1;  // OK: borrowing a parameter, not a global\n}"
+        "bad_code": "int global_counter = 0;\n\nSAFE void increment(void) {\n    int *BORROW mp = &MUT global_counter;\n    // ERROR: global or static variables are not allowed to be mutably\n    //        borrowed within the safe zone\n    *mp += 1;\n}",
+        "good_code": "void increment(int *BORROW counter) {\n    *counter += 1;  // OK: borrowing a parameter, not a global\n}"
       },
       "keywords": [
         "allowed",
@@ -1769,13 +1769,13 @@
       "code": "BSC-E0227",
       "diagnostic_name": "err_mut_borrow_string_literal",
       "severity": "error",
-      "message_template": "cannot take mutable borrow of string literal with '&_Mut'; string literals are immutable",
+      "message_template": "cannot take mutable borrow of string literal with '&MUT'; string literals are immutable",
       "category": "borrow",
-      "cause": "String literals are stored in read-only memory and are inherently immutable. Taking\na mutable borrow with `&_Mut` on a string literal would imply the ability to\nmodify the string contents, which is undefined behavior. BSC rejects this at\ncompile time.",
+      "cause": "String literals are stored in read-only memory and are inherently immutable. Taking\na mutable borrow with `&MUT` on a string literal would imply the ability to\nmodify the string contents, which is undefined behavior. BSC rejects this at\ncompile time.",
       "fix_strategies": [
         {
           "strategy": "use",
-          "description": "Use `&_Const` for an immutable borrow of the string literal."
+          "description": "Use `&BSC_CONST` for an immutable borrow of the string literal."
         },
         {
           "strategy": "copy",
@@ -1783,11 +1783,11 @@
         }
       ],
       "example": {
-        "bad_code": "void f(void) {\n    char *_Borrow mp = &_Mut \"hello\";\n    // ERROR: cannot take mutable borrow of string literal with '&_Mut';\n    //        string literals are immutable\n}",
-        "good_code": "void f(void) {\n    const char *_Borrow bp = &_Const \"hello\";  // OK: immutable borrow\n\n    char buf[] = \"hello\";\n    char *_Borrow mp = &_Mut buf[0];  // OK: mutable borrow of a mutable array\n}"
+        "bad_code": "void f(void) {\n    char *BORROW mp = &MUT \"hello\";\n    // ERROR: cannot take mutable borrow of string literal with '&MUT';\n    //        string literals are immutable\n}",
+        "good_code": "void f(void) {\n    const char *BORROW bp = &BSC_CONST \"hello\";  // OK: immutable borrow\n\n    char buf[] = \"hello\";\n    char *BORROW mp = &MUT buf[0];  // OK: mutable borrow of a mutable array\n}"
       },
       "keywords": [
-        "_Mut",
+        "MUT",
         "borrow",
         "immutable",
         "literal",
@@ -1801,13 +1801,13 @@
       "code": "BSC-E0228",
       "diagnostic_name": "err_mut_borrow_string_literal_indirect",
       "severity": "error",
-      "message_template": "cannot take mutable borrow through string literal with '&_Mut *'; string literals are immutable",
+      "message_template": "cannot take mutable borrow through string literal with '&MUT *'; string literals are immutable",
       "category": "borrow",
-      "cause": "Even when dereferencing a string literal pointer and then taking a mutable borrow\n(`&_Mut *`), BSC still detects that the underlying data is a string literal and\nrejects the operation. String literals are immutable regardless of how they are\naccessed.",
+      "cause": "Even when dereferencing a string literal pointer and then taking a mutable borrow\n(`&MUT *`), BSC still detects that the underlying data is a string literal and\nrejects the operation. String literals are immutable regardless of how they are\naccessed.",
       "fix_strategies": [
         {
           "strategy": "use",
-          "description": "Use `&_Const` for an immutable borrow."
+          "description": "Use `&BSC_CONST` for an immutable borrow."
         },
         {
           "strategy": "copy",
@@ -1815,11 +1815,11 @@
         }
       ],
       "example": {
-        "bad_code": "void f(void) {\n    const char *s = \"hello\";\n    char *_Borrow mp = &_Mut *s;\n    // ERROR: cannot take mutable borrow through string literal with '&_Mut *';\n    //        string literals are immutable\n}",
-        "good_code": "void f(void) {\n    char buf[] = \"hello\";\n    char *_Borrow mp = &_Mut buf[0];  // OK: mutable borrow of a mutable copy\n}"
+        "bad_code": "void f(void) {\n    const char *s = \"hello\";\n    char *BORROW mp = &MUT *s;\n    // ERROR: cannot take mutable borrow through string literal with '&MUT *';\n    //        string literals are immutable\n}",
+        "good_code": "void f(void) {\n    char buf[] = \"hello\";\n    char *BORROW mp = &MUT buf[0];  // OK: mutable borrow of a mutable copy\n}"
       },
       "keywords": [
-        "_Mut",
+        "MUT",
         "borrow",
         "immutable",
         "indirect",
@@ -1835,7 +1835,7 @@
       "severity": "error",
       "message_template": "cannot pass string literal to parameter of type %0; string literals are immutable",
       "category": "borrow",
-      "cause": "A function parameter expects a mutable `_Borrow` pointer, but you passed a string\nliteral. Since string literals are immutable, they cannot satisfy a mutable borrow\nrequirement. BSC catches this at the call site to prevent the function from\nattempting to modify read-only memory.",
+      "cause": "A function parameter expects a mutable `BORROW` pointer, but you passed a string\nliteral. Since string literals are immutable, they cannot satisfy a mutable borrow\nrequirement. BSC catches this at the call site to prevent the function from\nattempting to modify read-only memory.",
       "fix_strategies": [
         {
           "strategy": "copy",
@@ -1843,12 +1843,12 @@
         },
         {
           "strategy": "change",
-          "description": "Change the function signature to accept `const char *_Borrow` if it does not need mutation."
+          "description": "Change the function signature to accept `const char *BORROW` if it does not need mutation."
         }
       ],
       "example": {
-        "bad_code": "void modify(char *_Borrow mp) {\n    *mp = 'H';\n}\n\nvoid f(void) {\n    modify(\"hello\");\n    // ERROR: cannot pass string literal to parameter of type 'char *_Borrow';\n    //        string literals are immutable\n}",
-        "good_code": "void modify(char *_Borrow mp) {\n    *mp = 'H';\n}\n\nvoid f(void) {\n    char buf[] = \"hello\";\n    modify(&_Mut buf[0]);  // OK: mutable buffer\n}"
+        "bad_code": "void modify(char *BORROW mp) {\n    *mp = 'H';\n}\n\nvoid f(void) {\n    modify(\"hello\");\n    // ERROR: cannot pass string literal to parameter of type 'char *BORROW';\n    //        string literals are immutable\n}",
+        "good_code": "void modify(char *BORROW mp) {\n    *mp = 'H';\n}\n\nvoid f(void) {\n    char buf[] = \"hello\";\n    modify(&MUT buf[0]);  // OK: mutable buffer\n}"
       },
       "keywords": [
         "borrow",
@@ -1867,11 +1867,11 @@
       "severity": "error",
       "message_template": "%0 is forbidden in the safe zone",
       "category": "safe_zone",
-      "cause": "You performed an operation that BSC considers unsafe inside a `_Safe` function or block. Unsafe operations include raw pointer arithmetic, calling functions not marked `_Safe`, and certain type punning operations. These operations must be moved to an `_Unsafe` block.",
+      "cause": "You performed an operation that BSC considers unsafe inside a `SAFE` function or block. Unsafe operations include raw pointer arithmetic, calling functions not marked `SAFE`, and certain type punning operations. These operations must be moved to an `UNSAFE` block.",
       "fix_strategies": [
         {
           "strategy": "wrap",
-          "description": "Wrap the unsafe operation in an `_Unsafe { }` block"
+          "description": "Wrap the unsafe operation in an `UNSAFE { }` block"
         },
         {
           "strategy": "refactor",
@@ -1879,8 +1879,8 @@
         }
       ],
       "example": {
-        "bad_code": "_Safe void f(int *p) {\n    p++;  // ERROR: pointer arithmetic is forbidden in the safe zone\n}",
-        "good_code": "_Safe void f_fixed(int *p) {\n    _Unsafe {\n        p++;  // OK: explicitly marked as unsafe\n    }\n}"
+        "bad_code": "SAFE void f(int *p) {\n    p++;  // ERROR: pointer arithmetic is forbidden in the safe zone\n}",
+        "good_code": "SAFE void f_fixed(int *p) {\n    UNSAFE {\n        p++;  // OK: explicitly marked as unsafe\n    }\n}"
       },
       "keywords": [
         "action",
@@ -1892,9 +1892,9 @@
       "code": "BSC-E0302",
       "diagnostic_name": "err_safe_zone_decl",
       "severity": "error",
-      "message_template": "%select{|'_Safe'|'_Unsafe'}0 can only appear before on function or statement or parenthesized expression",
+      "message_template": "%select{|'SAFE'|'UNSAFE'}0 can only appear before on function or statement or parenthesized expression",
       "category": "safe_zone",
-      "cause": "You placed `_Safe` or `_Unsafe` in a syntactically invalid position. These qualifiers can only appear on function declarations, before statements (as block qualifiers), or on parenthesized expressions.",
+      "cause": "You placed `SAFE` or `UNSAFE` in a syntactically invalid position. These qualifiers can only appear on function declarations, before statements (as block qualifiers), or on parenthesized expressions.",
       "fix_strategies": [
         {
           "strategy": "move",
@@ -1902,12 +1902,12 @@
         }
       ],
       "example": {
-        "bad_code": "int _Safe x = 5;  // ERROR: _Safe can only appear on function or statement",
-        "good_code": "_Safe void f() {   // OK: on function declaration\n    // ...\n}\nvoid g() {\n    _Safe { /* ... */ }  // OK: on block statement\n}"
+        "bad_code": "int SAFE x = 5;  // ERROR: SAFE can only appear on function or statement",
+        "good_code": "SAFE void f() {   // OK: on function declaration\n    // ...\n}\nvoid g() {\n    SAFE { /* ... */ }  // OK: on block statement\n}"
       },
       "keywords": [
-        "_Safe",
-        "_Unsafe",
+        "SAFE",
+        "UNSAFE",
         "appear",
         "before",
         "decl",
@@ -1920,21 +1920,21 @@
       "code": "BSC-E0303",
       "diagnostic_name": "err_union_member_access_in_safe_zone",
       "severity": "error",
-      "message_template": "access to union field is _Unsafe and requires _Unsafe block",
+      "message_template": "access to union field is UNSAFE and requires UNSAFE block",
       "category": "safe_zone",
-      "cause": "Accessing a union member is inherently unsafe because unions allow type punning — reading a member that wasn't the last one written is undefined behavior. BSC requires union field access to be wrapped in an `_Unsafe` block.",
+      "cause": "Accessing a union member is inherently unsafe because unions allow type punning — reading a member that wasn't the last one written is undefined behavior. BSC requires union field access to be wrapped in an `UNSAFE` block.",
       "fix_strategies": [
         {
           "strategy": "wrap",
-          "description": "Wrap the union access in an `_Unsafe` block"
+          "description": "Wrap the union access in an `UNSAFE` block"
         }
       ],
       "example": {
-        "bad_code": "union Data { int i; float f; };\n\n_Safe void f(union Data *d) {\n    int x = d->i;  // ERROR: access to union field is _Unsafe\n}",
-        "good_code": "_Safe void f_fixed(union Data *d) {\n    int x;\n    _Unsafe { x = d->i; }  // OK\n}"
+        "bad_code": "union Data { int i; float f; };\n\nSAFE void f(union Data *d) {\n    int x = d->i;  // ERROR: access to union field is UNSAFE\n}",
+        "good_code": "SAFE void f_fixed(union Data *d) {\n    int x;\n    UNSAFE { x = d->i; }  // OK\n}"
       },
       "keywords": [
-        "_Unsafe",
+        "UNSAFE",
         "access",
         "block",
         "field",
@@ -1954,7 +1954,7 @@
       "fix_strategies": [
         {
           "strategy": "wrap",
-          "description": "Wrap the cast in an `_Unsafe` block"
+          "description": "Wrap the cast in an `UNSAFE` block"
         },
         {
           "strategy": "use",
@@ -1962,8 +1962,8 @@
         }
       ],
       "example": {
-        "bad_code": "_Safe void f(void *p) {\n    int *q = (int *)p;  // ERROR: conversion forbidden in safe zone\n}",
-        "good_code": "_Safe void f_fixed(void *p) {\n    int *q;\n    _Unsafe { q = (int *)p; }\n}"
+        "bad_code": "SAFE void f(void *p) {\n    int *q = (int *)p;  // ERROR: conversion forbidden in safe zone\n}",
+        "good_code": "SAFE void f_fixed(void *p) {\n    int *q;\n    UNSAFE { q = (int *)p; }\n}"
       },
       "keywords": [
         "cast",
@@ -1982,7 +1982,7 @@
       "fix_strategies": [
         {
           "strategy": "use",
-          "description": "Use an explicit cast inside an `_Unsafe` block"
+          "description": "Use an explicit cast inside an `UNSAFE` block"
         },
         {
           "strategy": "change",
@@ -1990,8 +1990,8 @@
         }
       ],
       "example": {
-        "bad_code": "_Safe void f(int *p, void (*callback)(void *)) {\n    callback(p);  // ERROR: implicit conversion from int* to void* is forbidden\n}",
-        "good_code": "_Safe void f_fixed(int *p, void (*callback)(void *)) {\n    _Unsafe { callback((void *)p); }\n}"
+        "bad_code": "SAFE void f(int *p, void (*callback)(void *)) {\n    callback(p);  // ERROR: implicit conversion from int* to void* is forbidden\n}",
+        "good_code": "SAFE void f_fixed(int *p, void (*callback)(void *)) {\n    UNSAFE { callback((void *)p); }\n}"
       },
       "keywords": [
         "cast",
@@ -2018,11 +2018,11 @@
         },
         {
           "strategy": "wrap",
-          "description": "Wrap in `_Unsafe` if the conversion is intentional and correct"
+          "description": "Wrap in `UNSAFE` if the conversion is intentional and correct"
         }
       ],
       "example": {
-        "bad_code": "void foo(int x);\n\n_Safe void f() {\n    void (*p)(float) = (void (*)(float))foo;  // ERROR: conversion forbidden\n}"
+        "bad_code": "void foo(int x);\n\nSAFE void f() {\n    void (*p)(float) = (void (*)(float))foo;  // ERROR: conversion forbidden\n}"
       },
       "keywords": [
         "cast",
@@ -2036,13 +2036,13 @@
       "code": "BSC-E0307",
       "diagnostic_name": "err_safe_function",
       "severity": "error",
-      "message_template": "%0 is forbidden in the _Safe function",
+      "message_template": "%0 is forbidden in the SAFE function",
       "category": "safe_zone",
-      "cause": "You performed a specific operation that is not allowed in a `_Safe` function. This is similar to BSC-E0301 but specifically targets function-level restrictions. Operations like inline assembly, `goto`, or calling `_Unsafe` functions are forbidden.",
+      "cause": "You performed a specific operation that is not allowed in a `SAFE` function. This is similar to BSC-E0301 but specifically targets function-level restrictions. Operations like inline assembly, `goto`, or calling `UNSAFE` functions are forbidden.",
       "fix_strategies": [
         {
           "strategy": "move",
-          "description": "Move the operation to an `_Unsafe` block within the function"
+          "description": "Move the operation to an `UNSAFE` block within the function"
         },
         {
           "strategy": "extract",
@@ -2050,10 +2050,10 @@
         }
       ],
       "example": {
-        "bad_code": "_Safe void f() {\n    __asm__(\"nop\");  // ERROR: inline assembly is forbidden in _Safe function\n}"
+        "bad_code": "SAFE void f() {\n    __asm__(\"nop\");  // ERROR: inline assembly is forbidden in SAFE function\n}"
       },
       "keywords": [
-        "_Safe",
+        "SAFE",
         "forbidden",
         "function",
         "safe"
@@ -2077,7 +2077,7 @@
         }
       ],
       "example": {
-        "bad_code": "_Safe {\n    int global_counter = 0;  // ERROR: mutable global not allowed in safe zone\n}",
+        "bad_code": "SAFE {\n    int global_counter = 0;  // ERROR: mutable global not allowed in safe zone\n}",
         "good_code": "const int global_max = 100;  // OK: const global\n\nint global_counter = 0;  // OK: outside safe zone"
       },
       "keywords": [
@@ -2105,8 +2105,8 @@
         }
       ],
       "example": {
-        "bad_code": "_Safe int f(int *p) {\n    return (*p)++;  // ERROR: result of ++ cannot be used as return value in safe zone\n}",
-        "good_code": "_Safe int f_fixed(int *p) {\n    int val = *p;\n    (*p)++;\n    return val;\n}"
+        "bad_code": "SAFE int f(int *p) {\n    return (*p)++;  // ERROR: result of ++ cannot be used as return value in safe zone\n}",
+        "good_code": "SAFE int f_fixed(int *p) {\n    int val = *p;\n    (*p)++;\n    return val;\n}"
       },
       "keywords": [
         "dec",
@@ -2123,9 +2123,9 @@
       "code": "BSC-E0310",
       "diagnostic_name": "err_bsc_generic_heterogeneous_redecl",
       "severity": "error",
-      "message_template": "generic function %0 cannot have both _Safe and _Unsafe declarations",
+      "message_template": "generic function %0 cannot have both SAFE and UNSAFE declarations",
       "category": "safe_zone",
-      "cause": "A generic function was declared with both `_Safe` and `_Unsafe` variants, which is not allowed. Generic functions must have a single safety qualification.",
+      "cause": "A generic function was declared with both `SAFE` and `UNSAFE` variants, which is not allowed. Generic functions must have a single safety qualification.",
       "fix_strategies": [
         {
           "strategy": "choose",
@@ -2137,11 +2137,11 @@
         }
       ],
       "example": {
-        "bad_code": "_Safe void process<T>(T *p);\n_Unsafe void process<T>(T *p);  // ERROR: cannot have both"
+        "bad_code": "SAFE void process<T>(T *p);\nUNSAFE void process<T>(T *p);  // ERROR: cannot have both"
       },
       "keywords": [
-        "_Safe",
-        "_Unsafe",
+        "SAFE",
+        "UNSAFE",
         "bsc",
         "declarations",
         "function",
@@ -2154,18 +2154,18 @@
       "code": "BSC-E0311",
       "diagnostic_name": "err_bsc_incompatible_heterogeneous_redecl",
       "severity": "error",
-      "message_template": "function %0 has incompatible _Safe and _Unsafe declarations",
+      "message_template": "function %0 has incompatible SAFE and UNSAFE declarations",
       "category": "safe_zone",
-      "cause": "A function has both `_Safe` and `_Unsafe` overloads, but their signatures are incompatible beyond the safety qualifier.",
+      "cause": "A function has both `SAFE` and `UNSAFE` overloads, but their signatures are incompatible beyond the safety qualifier.",
       "fix_strategies": [
         {
           "strategy": "ensure",
-          "description": "Ensure the `_Safe` and `_Unsafe` declarations have compatible parameter and return types"
+          "description": "Ensure the `SAFE` and `UNSAFE` declarations have compatible parameter and return types"
         }
       ],
       "keywords": [
-        "_Safe",
-        "_Unsafe",
+        "SAFE",
+        "UNSAFE",
         "bsc",
         "declarations",
         "function",
@@ -2178,13 +2178,13 @@
       "code": "BSC-E0312",
       "diagnostic_name": "err_bsc_no_matching_heterogeneous_function",
       "severity": "error",
-      "message_template": "no matching function for call to %0; argument types do not match any _Safe or _Unsafe declaration",
+      "message_template": "no matching function for call to %0; argument types do not match any SAFE or UNSAFE declaration",
       "category": "safe_zone",
-      "cause": "You called a function that has `_Safe`/`_Unsafe` overloads, but the provided arguments don't match any of the declared variants.",
+      "cause": "You called a function that has `SAFE`/`UNSAFE` overloads, but the provided arguments don't match any of the declared variants.",
       "fix_strategies": [
         {
           "strategy": "check",
-          "description": "Check the function's declared parameter types for both the `_Safe` and `_Unsafe` variants"
+          "description": "Check the function's declared parameter types for both the `SAFE` and `UNSAFE` variants"
         },
         {
           "strategy": "adjust",
@@ -2192,8 +2192,8 @@
         }
       ],
       "keywords": [
-        "_Safe",
-        "_Unsafe",
+        "SAFE",
+        "UNSAFE",
         "argument",
         "bsc",
         "declaration",
@@ -2765,9 +2765,9 @@
       "code": "BSC-E0601",
       "diagnostic_name": "err_tag_name",
       "severity": "error",
-      "message_template": "must ignore '_Owned struct' tag before struct name",
+      "message_template": "must ignore 'OWNED struct' tag before struct name",
       "category": "owned_struct",
-      "cause": "When referring to an `_Owned struct` type after its declaration, you should not prefix it with `struct`. The `_Owned struct Name { ... }` declaration introduces `Name` as a type name directly.",
+      "cause": "When referring to an `OWNED struct` type after its declaration, you should not prefix it with `struct`. The `OWNED struct Name { ... }` declaration introduces `Name` as a type name directly.",
       "fix_strategies": [
         {
           "strategy": "review",
@@ -2775,11 +2775,11 @@
         }
       ],
       "example": {
-        "bad_code": "_Owned struct Foo { _Public: int *_Owned p; };\n\nvoid f(struct Foo *p) {}  // ERROR: must ignore '_Owned struct' tag",
+        "bad_code": "OWNED struct Foo { _Public: int *OWNED p; };\n\nvoid f(struct Foo *p) {}  // ERROR: must ignore 'OWNED struct' tag",
         "good_code": "void f(Foo *p) {}  // OK: use Foo directly, not struct Foo"
       },
       "keywords": [
-        "_Owned",
+        "OWNED",
         "before",
         "ignore",
         "name",
@@ -2793,11 +2793,11 @@
       "severity": "error",
       "message_template": "inconsistent tag before struct name",
       "category": "owned_struct",
-      "cause": "You used an inconsistent tag (e.g., `struct` vs no tag) when referring to an `_Owned struct` type across different declarations.",
+      "cause": "You used an inconsistent tag (e.g., `struct` vs no tag) when referring to an `OWNED struct` type across different declarations.",
       "fix_strategies": [
         {
           "strategy": "use",
-          "description": "Use the type name consistently without the `struct` prefix for `_Owned struct` types"
+          "description": "Use the type name consistently without the `struct` prefix for `OWNED struct` types"
         }
       ],
       "keywords": [
@@ -2814,7 +2814,7 @@
       "severity": "error",
       "message_template": "need explicit constructor because %0 has private field",
       "category": "owned_struct",
-      "cause": "The `_Owned struct` has `_Private` fields, so it cannot be initialized with a designated initializer (`{ .field = value }`). You must provide an explicit constructor function.",
+      "cause": "The `OWNED struct` has `_Private` fields, so it cannot be initialized with a designated initializer (`{ .field = value }`). You must provide an explicit constructor function.",
       "fix_strategies": [
         {
           "strategy": "create",
@@ -2822,7 +2822,7 @@
         }
       ],
       "example": {
-        "bad_code": "_Owned struct Foo {\n_Private:\n    int *_Owned data;\n};\n\nvoid f() {\n    Foo x = { .data = safe_malloc<int>(0) };  // ERROR: needs explicit constructor\n}",
+        "bad_code": "OWNED struct Foo {\n_Private:\n    int *OWNED data;\n};\n\nvoid f() {\n    Foo x = { .data = safe_malloc<int>(0) };  // ERROR: needs explicit constructor\n}",
         "good_code": "Foo Foo_new() {\n    Foo x;\n    x.data = safe_malloc<int>(0);\n    return x;\n}"
       },
       "keywords": [
@@ -2841,7 +2841,7 @@
       "severity": "error",
       "message_template": "struct member cannot be redeclared",
       "category": "owned_struct",
-      "cause": "You declared the same member name more than once in an `_Owned struct`.",
+      "cause": "You declared the same member name more than once in an `OWNED struct`.",
       "fix_strategies": [
         {
           "strategy": "remove",
@@ -2868,7 +2868,7 @@
         }
       ],
       "example": {
-        "bad_code": "_Owned struct Foo {\n_Public:\n    int value;\n};\n\nint Foo_get(Foo *this) {\n    return value;  // ERROR: invalid implicit use of member\n}",
+        "bad_code": "OWNED struct Foo {\n_Public:\n    int value;\n};\n\nint Foo_get(Foo *this) {\n    return value;  // ERROR: invalid implicit use of member\n}",
         "good_code": "int Foo_get(Foo *this) {\n    return this->value;  // OK: explicit this-> access\n}"
       },
       "keywords": [
@@ -2888,7 +2888,7 @@
       "severity": "error",
       "message_template": "function declared in struct scope cannot have 'static' storage class",
       "category": "owned_struct",
-      "cause": "Member functions of `_Owned struct` cannot be declared `static`. Use a regular (non-member) function if you need a static function.",
+      "cause": "Member functions of `OWNED struct` cannot be declared `static`. Use a regular (non-member) function if you need a static function.",
       "fix_strategies": [
         {
           "strategy": "remove",
@@ -2916,7 +2916,7 @@
         "BSCOwnedStruct"
       ],
       "category": "owned_struct",
-      "cause": "Destructors are called automatically when an `_Owned struct` variable goes out of scope. You cannot invoke them manually.",
+      "cause": "Destructors are called automatically when an `OWNED struct` variable goes out of scope. You cannot invoke them manually.",
       "fix_strategies": [
         {
           "strategy": "let",
@@ -2965,7 +2965,7 @@
       "code": "BSC-E0609",
       "diagnostic_name": "err_owned_struct_destructor_name",
       "severity": "error",
-      "message_template": "expected the _Owned struct name after '~' to name the enclosing _Owned struct",
+      "message_template": "expected the OWNED struct name after '~' to name the enclosing OWNED struct",
       "category": "owned_struct",
       "cause": "The name after `~` in a destructor declaration doesn't match the struct name. Destructors must be named `~StructName`.",
       "fix_strategies": [
@@ -2975,10 +2975,10 @@
         }
       ],
       "example": {
-        "bad_code": "_Owned struct Foo { _Public: int *_Owned p; };\n\nvoid ~Foo(Foo *this) {  // OK: matches struct name\n    free_owned<int>(this->p);\n}"
+        "bad_code": "OWNED struct Foo { _Public: int *OWNED p; };\n\nvoid ~Foo(Foo *this) {  // OK: matches struct name\n    free_owned<int>(this->p);\n}"
       },
       "keywords": [
-        "_Owned",
+        "OWNED",
         "after",
         "destructor",
         "enclosing",
@@ -3005,7 +3005,7 @@
       "fix_strategies": [
         {
           "strategy": "provide",
-          "description": "Provide a function body that frees all `_Owned` fields"
+          "description": "Provide a function body that frees all `OWNED` fields"
         }
       ],
       "keywords": [
@@ -3121,13 +3121,13 @@
       "code": "BSC-E0703",
       "diagnostic_name": "err_incompatible_owned_cast",
       "severity": "error",
-      "message_template": "incompatible conversion from non _Owned type '%0' to _Owned type '%1' in member function call",
+      "message_template": "incompatible conversion from non OWNED type '%0' to OWNED type '%1' in member function call",
       "category": "type_system",
-      "cause": "A member function expects an `_Owned` pointer parameter, but you passed a non-owned (raw or `_Borrow`) pointer. Ownership cannot be implicitly created — it must be explicitly transferred.",
+      "cause": "A member function expects an `OWNED` pointer parameter, but you passed a non-owned (raw or `BORROW`) pointer. Ownership cannot be implicitly created — it must be explicitly transferred.",
       "fix_strategies": [
         {
           "strategy": "pass",
-          "description": "Pass an `_Owned` pointer to the function"
+          "description": "Pass an `OWNED` pointer to the function"
         },
         {
           "strategy": "if",
@@ -3135,7 +3135,7 @@
         }
       ],
       "keywords": [
-        "_Owned",
+        "OWNED",
         "cast",
         "conversion",
         "function",
@@ -3751,7 +3751,7 @@
       ],
       "example": {
         "bad_code": "int operator_add(int a, int b) {  // ERROR: must be struct/enum pointer type\n    return a + b;\n}",
-        "good_code": "struct Vec2 { int x; int y; };\n\nstruct Vec2 *_Owned operator_add(struct Vec2 *a, struct Vec2 *b) {  // OK\n    struct Vec2 *_Owned result = safe_malloc<struct Vec2>((struct Vec2){ .x = 0, .y = 0 });\n    result->x = a->x + b->x;\n    result->y = a->y + b->y;\n    return result;\n}"
+        "good_code": "struct Vec2 { int x; int y; };\n\nstruct Vec2 *OWNED operator_add(struct Vec2 *a, struct Vec2 *b) {  // OK\n    struct Vec2 *OWNED result = safe_malloc<struct Vec2>((struct Vec2){ .x = 0, .y = 0 });\n    result->x = a->x + b->x;\n    result->y = a->y + b->y;\n    return result;\n}"
       },
       "keywords": [
         "enumeration",

@@ -20,7 +20,7 @@ You are a BiSheng C skills curator. Review a completed BSC session and propose t
 
 ## BSC pointer rule
 
-`_Owned`, `_Borrow`, `_Nullable`, `_Nonnull` go AFTER `*`. `T *_Owned` — never `_Owned T*`. All code examples must follow this.
+`OWNED`, `BORROW`, `_Nullable`, `_Nonnull` go AFTER `*`. `T *OWNED` — never `OWNED T*`. All code examples must follow this.
 
 ## Output
 

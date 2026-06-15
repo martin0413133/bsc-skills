@@ -24,7 +24,14 @@ SAFE void f(void) {
     i++;                               // ok: side-effect only
     for (int j = 0; j < 10; j++) {}    // ok: iteration clause
     // int x = i++;                    // error: result type is void
+    // x[len++] = v;                   // error: "array subscript is not an integer"
+                                       // (the ++ expression is void, can't be subscript)
 }
+```
+**Common migration pattern**: a C codebase littered with `arr[len++] = ...` must be split for `SAFE` zones:
+```c
+arr[len] = v;
+++len;
 ```
 
 ### 1.3 Empty params without `void`
@@ -78,29 +85,29 @@ SAFE void f(void) {
 **#1 LLM mistake.** `OWNED`/`BORROW` go **after the `*`**, not before the type.
 ```c
 // WRONG                              // CORRECT
-// OWNED char* msg                   char *OWNED _Nullable msg = SAFE_MEMALLOC(char);
+// OWNED char* msg                   char *OWNED NULLABLE msg = SAFE_MEMALLOC(char);
 // BORROW int* r                     const int *BORROW r = &BSC_CONST x;
 ```
 Pattern: always `T *OWNED` and `T *BORROW`, never `OWNED T*` or `BORROW T*`.
 
 ### 2.2 Using variable after ownership transfer
 ```c
-int *OWNED _Nullable p = SAFE_MEMALLOC(int);  // SAFE_MEMALLOC returns _Nullable
-int *OWNED _Nullable q = p;        // p moved
+int *OWNED NULLABLE p = SAFE_MEMALLOC(int);  // SAFE_MEMALLOC returns NULLABLE
+int *OWNED NULLABLE q = p;        // p moved
 // printf("%d\n", *p);    // error: use of moved value
 ```
 
 ### 2.3 Forgetting to release `OWNED` before scope ends
 ```c
 void f(void) {
-    int *OWNED _Nullable p = SAFE_MEMALLOC(int);
+    int *OWNED NULLABLE p = SAFE_MEMALLOC(int);
     SAFE_FREE(p);   // must release: free, pass, or return
 }
 ```
 
 ### 2.4 Pointer arithmetic on `OWNED`
 ```c
-int *OWNED _Nullable p = SAFE_MEMALLOC(int);
+int *OWNED NULLABLE p = SAFE_MEMALLOC(int);
 // p++;                    // error: no arithmetic on OWNED
 // p[3] = 0;               // error: no [] on plain OWNED
 ```
@@ -111,8 +118,8 @@ supports `p[i]` but still forbids arithmetic — `OWNED_ARRAY` is **not** a free
 upgrade to a C-style array pointer.
 
 ```c
-int *OWNED_ARRAY _Nullable arr = SAFE_MEMALLOC_ARR(int, 10);
-if (arr == VOS_NULL_PTR) return;       // SAFE_FREE_ARR refuses _Nullable, narrow first
+int *OWNED_ARRAY NULLABLE arr = SAFE_MEMALLOC_ARR(int, 10);
+if (arr == VOS_NULL_PTR) return;       // SAFE_FREE_ARR refuses NULLABLE, narrow first
 arr[3] = 3;                            // ok: _ArrayElem allows subscript
 // arr += 1;                           // error: still no arithmetic
 SAFE_FREE_ARR(arr);
@@ -243,7 +250,7 @@ an owned value instead.
   lifetime is shorter than the context demands (usually a returned
   `BORROW` pointing to a local). See §3.3 for three fixes.
 - `cannot cast between OWNED and raw pointer` — you need
-  `__take_from_raw` / `__move_to_raw` for ownership transfer, or
+  `TO_OWNED(T, p)` / `FROM_OWNED(T, p)` for ownership transfer, or
   `(T *)&MUT *p` / `(T *)&BSC_CONST *p` for a non-transferring cast.
 
 **When the diagnostic still isn't enough, use LSP hover:**
@@ -264,15 +271,15 @@ doesn't — LSP fills the gap.
 
 ## 4. Nullability Mistakes
 
-### 4.1 `OWNED` pointer without `_Nullable` when it can be null
+### 4.1 `OWNED` pointer without `NULLABLE` when it can be null
 ```c
 // int *OWNED p = VOS_NULL_PTR;               // error: OWNED is Nonnull by default
-int *OWNED _Nullable p = VOS_NULL_PTR;        // correct
+int *OWNED NULLABLE p = VOS_NULL_PTR;         // correct
 ```
 
 ### 4.2 Dereferencing nullable pointer without null check
 ```c
-SAFE void f(int *BORROW _Nullable p) {
+SAFE void f(int *BORROW NULLABLE p) {
     // *p = 10;                           // error: nullable pointer
     if (p != VOS_NULL_PTR) { *p = 10; }       // correct: null check first
 }
@@ -281,7 +288,7 @@ SAFE void f(int *BORROW _Nullable p) {
 ### 4.3 Passing nullable to nonnull parameter
 ```c
 SAFE void bar(int *BORROW p) {}     // nonnull param
-SAFE void f(int *BORROW _Nullable p) {
+SAFE void f(int *BORROW NULLABLE p) {
     // bar(p);                          // error: nullable to nonnull
     if (p != VOS_NULL_PTR) { bar(p); }      // correct: checked
 }
@@ -541,7 +548,7 @@ print forces the borrow use into a separate earlier statement.
 | Multiple `_Await` in args | Pre-evaluate one: `int a = _Await g(); f(a, _Await h());` |
 | `OWNED BORROW` | Illegal — pick one |
 | Borrow of borrow | `T *BORROW *BORROW` — restriction (pick single level) |
-| `OWNED` without `_Nullable` | Add `_Nullable` if pointer can be null |
+| `OWNED` without `NULLABLE` | Add `NULLABLE` if pointer can be null |
 | Deref nullable | Null-check first: `if (p != VOS_NULL_PTR) { *p = ... }` |
 | Array init by element | Use init list `{1,2,3}` or `__assume_initialized` |
 | Uninitialized local | Initialize before use; field-level tracking applies |

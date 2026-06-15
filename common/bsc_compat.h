@@ -41,17 +41,48 @@
 #define TO_OWNED_ARR(T, p)         __take_array_from_raw(p)
 #define FROM_OWNED_ARR(T, p)       __move_array_to_raw(p)
 
-/* 类型转换宏 - 裸指针 → borrow (T 为基类型，如 int)
+/* 类型转换宏 - 裸指针 → borrow
  *
- * 实测: 在 _Safe 区把 raw -> _Borrow 既不能用 (T *)p 隐式过去，也不能只用
- * _Unsafe((T *)p) —— cast 必须显式落到 T *_Borrow 上，且必须被 _Unsafe 包住。
- *  - _Unsafe((T *_Borrow)p)  ✅
- *  - _Unsafe { (T *_Borrow)p }  ✅
- *  - (T *_Borrow)p          ❌ "conversion ... forbidden in the safe zone"
- *  - _Unsafe((T *)p) 赋给 _Borrow 变量  ❌ 同上
+ * T 为**完整指针类型**，包含 `*` 和任何 cv-限定符：
+ *   GET_BORROW_FROM_PTR(const char *, p)  →  _Unsafe((const char * _Borrow)p)
+ *   GET_BORROW_FROM_PTR(int *,        p)  →  _Unsafe((int * _Borrow)p)
  *
- * 注意：BORROW → 裸指针 没有对应宏，必须显式 UNSAFE { (T *)b } 并写注释说明原因。 */
-#define GET_BORROW_FROM_PTR(T, p)            _Unsafe((T *_Borrow)(p))
+ * 实测: 在 _Safe 区把 raw -> _Borrow 既不能用 (T*)p 隐式过去，也不能只用
+ * _Unsafe((T*)p) —— cast 必须显式落到 `T _Borrow` 上，且必须被 _Unsafe 包住。
+ *  - _Unsafe((T _Borrow)p)  ✅
+ *  - _Unsafe { (T _Borrow)p }  ✅
+ *  - (T _Borrow)p           ❌ "conversion ... forbidden in the safe zone"
+ *  - _Unsafe((T)p) 赋给 _Borrow 变量  ❌ 同上
+ *
+ * ⚠️ **只在输入是真正的裸指针时用**。如果你手头是局部变量 (`&local`)
+ * 或已经持有 `BORROW`，**不要**绕路 raw —— 走 `&MUT local` / `&BSC_CONST local`
+ * 或 `BORROW_CAST` 才能让 borrow checker 继续跟踪生命周期。把局部 `&local`
+ * 灌进 GET_BORROW_FROM_PTR，会丢掉编译器对该局部的活性追踪，等价于人工
+ * 切断借用链。
+ *
+ * 注意：BORROW → 裸指针 没有对应宏，必须显式 UNSAFE { (T)b } 并写注释说明原因。 */
+#define GET_BORROW_FROM_PTR(T, p)            _Unsafe((T _Borrow)(p))
+
+/* 类型转换宏 - borrow → borrow（变更指向类型，保留借用链）
+ *
+ * T 为**完整指针类型**，包含 `*` 和任何 cv-限定符，**不**含 `_Borrow`。
+ *   BORROW_CAST(struct base *, b)        →  _Unsafe((struct base * _Borrow)b)
+ *   BORROW_CAST(const buffer *, b)       →  _Unsafe((const buffer * _Borrow)b)
+ *
+ * 与 GET_BORROW_FROM_PTR 的关键区别：
+ *   - GET_BORROW_FROM_PTR：输入是**裸指针**（无生命周期），结果借用没有
+ *     有意义的来源对象，借用 checker 无从跟踪。
+ *   - BORROW_CAST：输入是**已有借用**（已绑定到某个 place），cast 只改变
+ *     pointee 类型，借用 checker 仍能把输出借用挂到同一个 place 上跟踪。
+ *
+ * 何时用：BORROW ↔ BORROW 类型不一致的报错（`err_borrow_qualcheck_incompatible`
+ * "incompatible _Borrow types"），例如 `void *BORROW` ↔ `T *BORROW`、
+ * struct 上下行 reinterpret cast、layout-compat 兄弟 struct 等。
+ *
+ * 何时**不要**用：
+ *   - 拿局部变量地址 —— 直接 `&MUT local` / `&BSC_CONST local`，根本不需要 cast。
+ *   - 输入是裸指针 —— 用 GET_BORROW_FROM_PTR（明确接受借用链断裂）。 */
+#define BORROW_CAST(T, b)                    _Unsafe((T _Borrow)(b))
 
 /* 标准库函数二次安全声明
  * 全部标 NONNULL：libc 这些函数传入 NULL 是未定义行为，调用方必须保证非空。 */
@@ -114,13 +145,36 @@ SAFE void bsc_free_array<T>(T *OWNED_ARRAY NONNULL p) {
     }
 }
 
-/* 指针交换
- * 外层 *BORROW NONNULL：传入的借用本身必须非空（函数解引用 left/right）。
- * 内层 *NULLABLE：被交换的两个 T* 可空，更通用——NONNULL 也能隐式适配。 */
-SAFE void bsc_swap_ptr<T>(T *NULLABLE *BORROW NONNULL left,
-                          T *NULLABLE *BORROW NONNULL right) {
+/* OWNED 指针交换
+ *
+ * **专为 OWNED 槽设计**，不覆盖裸指针、函数指针等其他指针类型。存在意义只有一个：
+ * 绕开 BSC "通过 `*BORROW` 不能 move 出内层 OWNED" 的硬规则（`_Borrow type does
+ * not allow move ownership`），使得 SAFE 区里能"原地释放 / 替换" borrow-到的
+ * OWNED 槽。
+ *
+ * 工作方式：函数体内部用 `_Unsafe` 块完成 swap，对外暴露 SAFE 语义——left 的
+ * OWNED 进入 right，right 的 OWNED 进入 left。所有权零变化，仅"位置"互换。
+ *
+ * 典型用法 1：通过 *BORROW 释放对方 OWNED 槽（swap 出 NULL 进去）
+ *   SAFE void reset(struct foo *BORROW f) {
+ *       struct cache *OWNED NULLABLE tmp = VOS_NULL_PTR;
+ *       SAFE_SWAP_PTR(&MUT f->c, &MUT tmp);
+ *       SAFE_FREE(tmp);
+ *       // f->c 现已 NULL；调用方可 `if (f->c == VOS_NULL_PTR)` 检测已释放
+ *   }
+ *
+ * 典型用法 2：post-construction 替换 OWNED 字段
+ *   SAFE_SWAP_PTR(&MUT obj->name, &MUT newname);
+ *   SAFE_FREE(newname);   // newname 此时持有旧 name
+ *
+ * 跨函数携带"已释放"状态：BSC 的 moved-state 是**单函数内**分析，跨函数边界后
+ * 调用方无法仅靠 BSC 类型信息知道某个 OWNED 槽是否已被消耗——必须靠运行时的
+ * NULL 值传递信号。这正是 C 风格 `*pp = NULL` 语义在 BSC 里仍然有价值的原因，
+ * 本宏给出"在 SAFE 区把 NULL 写进 OWNED 槽"的合法路径。 */
+SAFE void bsc_swap_ptr<T>(T *OWNED NULLABLE *BORROW NONNULL left,
+                          T *OWNED NULLABLE *BORROW NONNULL right) {
     UNSAFE {
-        T *tmp = *left;
+        T *OWNED NULLABLE tmp = *left;
         *left = *right;
         *right = tmp;
     }
@@ -156,7 +210,8 @@ SAFE void bsc_swap_ptr<T>(T *NULLABLE *BORROW NONNULL left,
 #define FROM_OWNED(T, p)           ((T)(p))
 #define TO_OWNED_ARR(T, p)         ((T)(p))
 #define FROM_OWNED_ARR(T, p)       ((T)(p))
-#define GET_BORROW_FROM_PTR(T, p)            ((T *)(p))
+#define GET_BORROW_FROM_PTR(T, p)            ((T)(p))
+#define BORROW_CAST(T, b)                    ((T)(b))
 
 /* 内存管理宏 */
 #define SAFE_MEMALLOC(T)        ((T *)malloc(sizeof(T)))

@@ -27,9 +27,9 @@ BiSheng C (BSC) is a **superset of C** with Rust-inspired memory safety and asyn
 | Feature | Keywords | Description |
 |---------|----------|-------------|
 | Operator overloading | `__attribute__((operator OP))` | Overload operators for user-defined types |
-| Ownership | `OWNED`, `_ArrayElem`, `_Nullable`, `_Nonnull` | Move semantics, RAII destructors, compile-time memory safety |
+| Ownership | `OWNED`, `_ArrayElem`, `NULLABLE`, `NONNULL` | Move semantics, RAII destructors, compile-time memory safety |
 | Borrowing | `BORROW`, `_ArrayElem`, `&BSC_CONST`, `&MUT` | Non-owning references with lifetime enforcement |
-| Nullability | `_Nullable`, `_Nonnull`, `VOS_NULL_PTR` | Compile-time null-safety checking |
+| Nullability | `NULLABLE`, `NONNULL`, `VOS_NULL_PTR` | Compile-time null-safety checking |
 | Safe zones | `SAFE`, `UNSAFE` | Compiler-enforced memory safety regions |
 | Initialization analysis | `__attribute__((ensure_init))`, `__attribute__((ensure_init_if_ret))`, `__assume_initialized` | Field-level uninitialized variable detection |
 | Coroutines | `_Async`, `_Await`, `Future` | Stackless coroutines with poll-based execution |
@@ -48,8 +48,8 @@ BiSheng C (BSC) is a **superset of C** with Rust-inspired memory safety and asyn
 | Immutable borrow | `const int *BORROW ref = &BSC_CONST value;` (**not** `BORROW T*`) |
 | Mutable borrow | `T *BORROW ref = &MUT value;` |
 | Borrow into array | `T *BORROW _ArrayElem p = &MUT arr[i];` — supports `[]`, `+`, `-`, `++`, `--` |
-| Nullable pointer | `T *OWNED _Nullable p = VOS_NULL_PTR;` |
-| Nonnull pointer | `T *_Nonnull p = &value;` |
+| Nullable pointer | `T *OWNED NULLABLE p = VOS_NULL_PTR;` |
+| Nonnull pointer | `T *NONNULL p = &value;` |
 | Safe function | `SAFE RetType func(ParamType param) { ... }` |
 | Unsafe block | `UNSAFE { ... }` |
 | Async function | `_Async RetType func(...) { ... }` |

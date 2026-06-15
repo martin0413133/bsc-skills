@@ -1,6 +1,6 @@
 # Type System Errors (BSC-E07xx)
 
-These errors relate to BSC's extended type qualifier system for `_Owned`, `_Borrow`, and `const` qualifiers on pointer types, particularly in the context of member function calls.
+These errors relate to BSC's extended type qualifier system for `OWNED`, `BORROW`, and `const` qualifiers on pointer types, particularly in the context of member function calls.
 
 ---
 
@@ -47,13 +47,13 @@ void f(const Foo *p) {
 
 **Diagnostic:** `err_incompatible_owned_cast`
 
-**Message:** `incompatible conversion from non _Owned type '<src>' to _Owned type '<dst>' in member function call`
+**Message:** `incompatible conversion from non OWNED type '<src>' to OWNED type '<dst>' in member function call`
 
 **Cause:**
-A member function expects an `_Owned` pointer parameter, but you passed a non-owned (raw or `_Borrow`) pointer. Ownership cannot be implicitly created — it must be explicitly transferred.
+A member function expects an `OWNED` pointer parameter, but you passed a non-owned (raw or `BORROW`) pointer. Ownership cannot be implicitly created — it must be explicitly transferred.
 
 **Fix:**
-- Pass an `_Owned` pointer to the function
+- Pass an `OWNED` pointer to the function
 - If the function needs to consume ownership, ensure the caller has ownership to give
 
 ---

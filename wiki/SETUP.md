@@ -11,18 +11,18 @@ with adapter-specific paths.
 
 To get an AI agent productive on BSC code, you need three layers of configuration:
 
-1. **Skills / Rules** — the agent must know BSC syntax (especially that `_Owned`/`_Borrow`
+1. **Skills / Rules** — the agent must know BSC syntax (especially that `OWNED`/`BORROW`
    go *after* `*`). Install via `bash <(curl -fsSL .../install.sh) -a claude`.
 2. **Project memory (`CLAUDE.md`)** — always-loaded context with critical syntax rules,
    build commands, and project-specific conventions. Auto-written by the installer.
-3. **LSP (clangd) integration** — a BSC-aware clangd binary registered for `.cbs`/`.hbs`
+3. **LSP (clangd) integration** — a BSC-aware clangd binary registered for `.c`/`.h`
    files lets the agent query ownership flow, types, and borrow lifetimes from the
    compiler — far more reliable than guessing from source code alone.
 
 Once those three are in place, your agent can:
 - Generate BSC code with correct pointer-qualifier placement
 - Diagnose borrow-checker errors by inspecting the variable's ownership timeline
-- Translate C code to BSC with appropriate `_Owned`/`_Borrow` annotations
+- Translate C code to BSC with appropriate `OWNED`/`BORROW` annotations
 - Use `safe_malloc`/`safe_free` instead of raw `malloc`/`free` where possible
 
 ---
@@ -32,7 +32,7 @@ Once those three are in place, your agent can:
 ### 1. Install the Skills
 
 The skills package teaches the agent BSC's syntax rules — especially the non-obvious ones
-that mainstream training data doesn't cover (`_Owned T*` is wrong, `T *_Owned` is right).
+that mainstream training data doesn't cover (`OWNED T*` is wrong, `T *OWNED` is right).
 
 **One-liner (recommended):**
 
@@ -86,7 +86,7 @@ adds the BSC syntax preamble, but you should **also add project-specific things*
 Compile BSC sources with the BSC-aware clang:
 
 \`\`\`bash
-/home/ziruichen/bsd/llvm-project-dup/build/bin/clang -c src/foo.cbs -o foo.o \
+/home/ziruichen/bsd/llvm-project-dup/build/bin/clang -c src/foo.c -o foo.o \
   -I./BiShengCSafety/include
 ar rcs libfoo.a foo.o
 \`\`\`
@@ -99,15 +99,15 @@ ar rcs libfoo.a foo.o
 
 ## Conventions
 
-- Prefer `safe_malloc<T>(val)` over raw `malloc` in `_Safe` zones
+- Prefer `safe_malloc<T>(val)` over raw `malloc` in `SAFE` zones
 - Member-function syntax: `Type::method(this, ...)` for declaration, `obj->method(...)` for call
-- All public APIs go in `.hbs` headers; only `_Safe` functions cross module boundaries
+- All public APIs go in `.h` headers; only `SAFE` functions cross module boundaries
 ```
 
 The longer your `CLAUDE.md` grows, the more context every turn consumes — keep it tight.
 For deeper documentation, write standalone files and *reference* them from `CLAUDE.md`.
 
-### 3. LSP — wire up clangd for `.cbs`/`.hbs`
+### 3. LSP — wire up clangd for `.c`/`.h`
 
 This is the highest-leverage step for reasoning about ownership and borrows. Without LSP
 the agent must read source files and mentally track every move/borrow. With LSP, one
@@ -117,7 +117,7 @@ the agent must read source files and mentally track every move/borrow. With LSP,
 
 - A **BSC-aware clangd** binary (built from the BSC compiler tree, not the system clangd).
   Typical location: `/home/<user>/bsd/llvm-project-dup/build/bin/clangd`.
-- A Claude Code **plugin** that registers this clangd for `.cbs` and `.hbs` files.
+- A Claude Code **plugin** that registers this clangd for `.c` and `.h` files.
 
 #### Project-local plugin setup (recommended — doesn't pollute user config)
 
@@ -149,7 +149,7 @@ your-project/
     {
       "name": "custom-clangd",
       "source": "./clangd",
-      "description": "BSC-aware clangd with .cbs/.hbs support",
+      "description": "BSC-aware clangd with .c/.h support",
       "category": "development"
     }
   ]
@@ -170,8 +170,6 @@ your-project/
       "extensionToLanguage": {
         ".c": "c",
         ".h": "c",
-        ".cbs": "c",
-        ".hbs": "c",
         ".cpp": "cpp",
         ".cc": "cpp",
         ".cxx": "cpp",
@@ -224,25 +222,25 @@ the third LSP server is your BSC clangd.
 
 #### Verify LSP works
 
-In any `.cbs` file, ask Claude Code to hover on a variable. It should return an
+In any `.c` file, ask Claude Code to hover on a variable. It should return an
 **Ownership Flow** block:
 
 ```
 ### variable `fp`
 
-Type: `FILE *_Owned (aka struct _IO_FILE *_Owned)`
+Type: `FILE *OWNED (aka struct _IO_FILE *OWNED)`
 
 Ownership Flow:
 line 119: Declared
 line 119: Copied in
-  FILE* _Owned fp = __take_from_raw(fopen(filename, "r"));
+  FILE* OWNED fp = __take_from_raw(fopen(filename, "r"));
 line 130: Moved into __move_to_raw()
   __move_to_raw(fp)
 line 152: Freed
 Live range: lines 119-152
 ```
 
-If you get `No LSP server available for file type: .cbs`, the plugin isn't loaded —
+If you get `No LSP server available for file type: .c`, the plugin isn't loaded —
 re-check the install step and run `/reload-plugins`.
 
 #### Optional: `.clangd` config for include paths
@@ -319,7 +317,7 @@ If the clangd path is the same across the team (e.g. CI-installed), commit every
 
 ## Troubleshooting
 
-### `No LSP server available for file type: .cbs`
+### `No LSP server available for file type: .c`
 
 The local plugin isn't loaded. Steps:
 
@@ -354,7 +352,7 @@ where it's reliable.
 
 After a complete setup, the agent can:
 
-- **Write correct BSC syntax** without the user having to correct `_Owned T*` mistakes.
+- **Write correct BSC syntax** without the user having to correct `OWNED T*` mistakes.
 - **Diagnose borrow errors** by hovering on the named variable and reading its
   chronological ownership timeline (Declared → Moved → Freed) — typically 5–10× faster
   than re-reading the function manually.

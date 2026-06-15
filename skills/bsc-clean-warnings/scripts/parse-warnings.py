@@ -46,6 +46,10 @@ CATEGORIES = {
             r'err_typecheck_invalid_owned_arrsub',
             r'err_typecheck_invalid_borrow_not_pointer',
             r'err_borrow_qualcheck_compare',
+            # qualifier-placement errors: struct with _Owned/_Borrow field used
+            # in an array or as a global — BSC rejects the indirect qualifier
+            r'type of array cannot be qualified by',
+            r'type of global variable cannot be qualified by',
         ],
     ),
     'borrow': Category(
@@ -77,7 +81,7 @@ CATEGORIES = {
         ],
     ),
     'ownership': Category(
-        'ownership', 'bsc-ownership',
+        'ownership', 'bsc-borrowing',
         patterns=[
             r'use of moved value',
             r'use of partially moved value',
@@ -135,6 +139,10 @@ CATEGORIES = {
             r'safe_function',
             r'safe_global_var',
             r'safe_string_init_too_long',
+            # union field access requires _Unsafe block — surfaces in _Safe code
+            r'access to union field is _Unsafe',
+            # array[i++] in _Safe zone: ++ returns void, so subscript becomes non-integer
+            r'array subscript is not an integer',
         ],
     ),
     'nullable': Category(

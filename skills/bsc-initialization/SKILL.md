@@ -7,14 +7,14 @@ description: "BiSheng C initialization analysis. When you need to understand uni
 
 ## 1. Overview
 
-BSC performs compile-time data-flow analysis to ensure variables are initialized before use. Analysis tracks initialization at the **struct field level**. By default active in `_Safe` zones; configurable via `-uninit-check`.
+BSC performs compile-time data-flow analysis to ensure variables are initialized before use. Analysis tracks initialization at the **struct field level**. By default active in `SAFE` zones; configurable via `-uninit-check`.
 
 ## 2. Rules
 
 ### Rule 1: All locals must be initialized before use
 
 ```c
-_Safe void example(void) {
+SAFE void example(void) {
     int x;
     int y = x;  // error: use of uninitialized value: `x`
 }
@@ -27,13 +27,13 @@ Partial field initialization is detected. When all fields are initialized, the s
 ```c
 struct Pair { int a; int b; };
 
-_Safe void partial(void) {
+SAFE void partial(void) {
     struct Pair p;
     p.a = 1;
     struct Pair q = p;  // error: p.b uninitialized
 }
 
-_Safe void full(void) {
+SAFE void full(void) {
     struct Pair p;
     p.a = 1;
     p.b = 2;           // all fields done → p auto-promotes
@@ -44,7 +44,7 @@ _Safe void full(void) {
 ### Rule 3: All control-flow paths must initialize
 
 ```c
-_Safe void example(int cond) {
+SAFE void example(int cond) {
     int x;
     if (cond) { x = 1; }
     // else path: x uninitialized
@@ -54,19 +54,19 @@ _Safe void example(int cond) {
 
 ### Rule 4: Address-of is a use
 
-Taking `&`, `&_Mut`, or `&_Const` of an uninitialized variable is an error. Exception: `ensure_init` parameters and `__assume_initialized` arguments.
+Taking `&`, `&MUT`, or `&BSC_CONST` of an uninitialized variable is an error. Exception: `ensure_init` parameters and `__assume_initialized` arguments.
 
 ```c
-_Safe void example(void) {
+SAFE void example(void) {
     int x;
-    int *_Borrow p = &_Mut x;  // error: use of uninitialized value: `x`
+    int *BORROW p = &MUT x;  // error: use of uninitialized value: `x`
 }
 ```
 
 ### Rule 5: Functions must initialize return values on all paths
 
 ```c
-_Safe int example(int cond) {
+SAFE int example(int cond) {
     if (cond) { return 1; }
 }  // error: return value may not be initialized on all paths
 ```
@@ -76,21 +76,21 @@ _Safe int example(int cond) {
 Element-by-element assignment does not mark an array as initialized. Arrays must use init lists or `__assume_initialized`.
 
 ```c
-_Safe void bad(void) {
+SAFE void bad(void) {
     int arr[3];
     arr[0] = 1; arr[1] = 2; arr[2] = 3;
     int x = arr[0];  // error: arr still uninitialized
 }
 
-_Safe void good(void) {
+SAFE void good(void) {
     int arr[3] = {1, 2, 3};  // ok: init list
     int x = arr[0];
 }
 
-_Safe void assume(void) {
+SAFE void assume(void) {
     int arr[3];
     arr[0] = 1; arr[1] = 2; arr[2] = 3;
-    _Unsafe { __assume_initialized(&arr); }
+    UNSAFE { __assume_initialized(&arr); }
     int x = arr[0];  // ok
 }
 ```
@@ -100,13 +100,13 @@ This also applies to array fields inside structs:
 ```c
 typedef struct { int a[2]; int b; } ArrStruct;
 
-_Safe void bad(void) {
+SAFE void bad(void) {
     ArrStruct s;
     s.a[0] = 1; s.a[1] = 2; s.b = 3;
     ArrStruct t = s;  // error: s.a uninitialized
 }
 
-_Safe void good(void) {
+SAFE void good(void) {
     ArrStruct s = {{1, 2}, 3};
     ArrStruct t = s;  // ok
 }
@@ -133,7 +133,7 @@ Writing a struct member within a union variant also initializes the whole union.
 struct Inner { int x; int y; };
 struct Outer { struct Inner inner; int z; };
 
-_Safe void example(void) {
+SAFE void example(void) {
     struct Outer o;
     o.inner.x = 1;
     o.inner.y = 2;  // inner auto-promotes
@@ -147,7 +147,7 @@ _Safe void example(void) {
 ```c
 static int global_count;
 
-_Safe void example(void) {
+SAFE void example(void) {
     int x = global_count;  // ok: guaranteed zero-initialized by C spec
 }
 ```
@@ -161,9 +161,9 @@ A parameter attribute that establishes an initialization contract:
 ```c
 void init_int(int *__attribute__((ensure_init)) out);
 
-_Safe void caller(void) {
+SAFE void caller(void) {
     int x;
-    _Unsafe { init_int(&x); }  // x marked initialized after call
+    UNSAFE { init_int(&x); }  // x marked initialized after call
     int y = x;                  // ok
 }
 
@@ -182,9 +182,9 @@ void bad_init(int *__attribute__((ensure_init)) out) {
 struct Pair { int a; int b; };
 void init_field(int *__attribute__((ensure_init)) p);
 
-_Safe void example(void) {
+SAFE void example(void) {
     struct Pair p;
-    _Unsafe {
+    UNSAFE {
         init_field(&p.a);  // only p.a marked
         init_field(&p.b);  // p.b marked → p auto-promotes
     }
@@ -195,11 +195,11 @@ _Safe void example(void) {
 ### Safe zone usage
 
 ```c
-_Safe void init_safe(int *_Borrow __attribute__((ensure_init)) out);
+SAFE void init_safe(int *BORROW __attribute__((ensure_init)) out);
 
-_Safe void caller(void) {
+SAFE void caller(void) {
     int x;
-    init_safe(&_Mut x);  // ok in safe zone with &_Mut
+    init_safe(&MUT x);  // ok in safe zone with &MUT
     int y = x;            // ok
 }
 ```
@@ -243,19 +243,19 @@ void init_delegated(int *__attribute__((ensure_init)) out) {
 
 ### Redeclaration rules
 
-Same safety-level redeclarations must be consistent (both have `ensure_init` or neither). Different safety levels (`_Safe` vs non-safe) are independent overloads where differences are allowed.
+Same safety-level redeclarations must be consistent (both have `ensure_init` or neither). Different safety levels (`SAFE` vs non-safe) are independent overloads where differences are allowed.
 
 ### Function pointer compatibility
 
 `ensure_init` is part of the function type. Cannot assign a non-`ensure_init` function to an `ensure_init` function pointer:
 
 ```c
-typedef _Safe void (*InitFn)(int *__attribute__((ensure_init)) _Borrow out);
+typedef SAFE void (*InitFn)(int *__attribute__((ensure_init)) BORROW out);
 
-_Safe void has_attr(int *__attribute__((ensure_init)) _Borrow out) { *out = 1; }
-_Safe void no_attr(int *_Borrow out) { *out = 1; }
+SAFE void has_attr(int *__attribute__((ensure_init)) BORROW out) { *out = 1; }
+SAFE void no_attr(int *BORROW out) { *out = 1; }
 
-_Safe void test(void) {
+SAFE void test(void) {
     InitFn fn = has_attr;  // ok
     // InitFn fn2 = no_attr;  // error: missing ensure_init
 }
@@ -264,9 +264,9 @@ _Safe void test(void) {
 Indirect calls through function pointers support `ensure_init` tracking:
 
 ```c
-_Safe void indirect_call(InitFn fn) {
+SAFE void indirect_call(InitFn fn) {
     int x;
-    fn(&_Mut x);   // x marked initialized via ensure_init
+    fn(&MUT x);   // x marked initialized via ensure_init
     int y = x;     // ok
 }
 ```
@@ -281,13 +281,13 @@ express.
 
 ```c
 // fills *info only when it returns 0
-_Safe unsigned int Init(Info *_Borrow __attribute__((ensure_init_if_ret(0))) info);
+SAFE unsigned int Init(Info *BORROW __attribute__((ensure_init_if_ret(0))) info);
 
-_Safe unsigned int example(void) {
+SAFE unsigned int example(void) {
     Info info;                                  // no redundant init needed
-    unsigned int ret = Init(&_Mut info);
+    unsigned int ret = Init(&MUT info);
     if (ret != 0) return ret;                   // failure path: info still uninit
-    unsigned int size = GetSize(&_Const info);  // ok: on ret==0, info is initialized
+    unsigned int size = GetSize(&BSC_CONST info);  // ok: on ret==0, info is initialized
     return 0;
 }
 ```
@@ -300,7 +300,7 @@ initializes it).
 
 - **Parameters only** — not globals or locals.
 - The parameter must be a **raw pointer or mutable borrow to a non-`const` type**
-  (`int *`, `int *_Borrow`; not `const int *_Borrow`).
+  (`int *`, `int *BORROW`; not `const int *BORROW`).
 - The function's **return type must be an integer type or `_Bool`**.
 - `arg` must be an **integer literal** (may be negative; not a float or char).
 - **Mutually exclusive with `ensure_init`** on the same parameter.
@@ -308,7 +308,7 @@ initializes it).
 ### Redeclaration & function-pointer compatibility
 
 - Same-safety-level redeclarations must agree on presence **and** `arg`. If an
-  `_Unsafe` declaration carries it, the paired `_Safe` declaration's matching
+  `UNSAFE` declaration carries it, the paired `SAFE` declaration's matching
   parameter must carry it with the same `arg`.
 - Assigning a function **without** the contract to a function-pointer type that
   **has** it is an error; the reverse (strong→weak) is allowed. If both sides
@@ -316,23 +316,23 @@ initializes it).
 
 ### Caller side
 
-You may take `&`/`&_Mut` of an uninitialized variable **only if** the resulting
+You may take `&`/`&MUT` of an uninitialized variable **only if** the resulting
 expression is passed **directly** as the `ensure_init_if_ret` argument (binding
 it to a borrow first is an error). After the call, the variable counts as
 initialized **only on the branch where the return value equals `arg`**:
 
 ```c
-_Safe int bar(int *_Borrow __attribute__((ensure_init_if_ret(0))));
+SAFE int bar(int *BORROW __attribute__((ensure_init_if_ret(0))));
 
-_Safe void good(void) {
+SAFE void good(void) {
     int a;
-    int res = bar(&_Mut a);
+    int res = bar(&MUT a);
     if (res != 0) return;     // bail on the non-arg path
     int b = a;                // ok: here res==0, so a is initialized
 }
-_Safe void bad(void) {
+SAFE void bad(void) {
     int a;
-    (void)bar(&_Mut a);
+    (void)bar(&MUT a);
     int b = a;                // error: no return-value check, a may be uninit
 }
 ```
@@ -351,7 +351,7 @@ initialized (all struct fields) or it's an error. Repointing `p`, or assigning
 
 ```c
 typedef struct { int a; int b; } S;
-_Safe unsigned int ok(int a, S *_Borrow __attribute__((ensure_init_if_ret(0))) p) {
+SAFE unsigned int ok(int a, S *BORROW __attribute__((ensure_init_if_ret(0))) p) {
     if (a == 2) return 1;       // return-1 path: no init required
     p->a = 1; p->b = 2;
     return 0;                   // return-0 path: fully initialized
@@ -374,15 +374,15 @@ reasoning, no path correlation:
 Built-in function to mark a variable as initialized at a program point. No contract verification — user guarantees correctness.
 
 ```c
-_Safe void example(void) {
+SAFE void example(void) {
     int x;
-    _Unsafe { __assume_initialized(&x); }
+    UNSAFE { __assume_initialized(&x); }
     int y = x;  // ok
 }
 ```
 
 - Must use `&` prefix: `__assume_initialized(&x)` (not `__assume_initialized(x)`)
-- Only in `_Unsafe` blocks
+- Only in `UNSAFE` blocks
 - Path-sensitive: only effective on the CFG path where it executes
 - One variable per call
 - For arrays: `__assume_initialized(&arr)` (required due to array decay)
@@ -406,7 +406,7 @@ promoted to fully initialized.
 struct Pair { int a; int b; };
 void assume_through_ptr(struct Pair *__attribute__((ensure_init)) out) {
     out->a = 1;
-    _Unsafe { __assume_initialized(&out->b); }   // all fields covered → *out initialized
+    UNSAFE { __assume_initialized(&out->b); }   // all fields covered → *out initialized
 }
 ```
 
@@ -419,21 +419,21 @@ tracked, so you can only assume the whole array, never an element.
 struct WithArr { int arr[3]; };
 struct Outer   { struct WithArr s[2]; };
 
-_Safe void example(void) {
+SAFE void example(void) {
     struct WithArr w;
-    _Unsafe { __assume_initialized(&w.arr); }       // ok: whole array field
+    UNSAFE { __assume_initialized(&w.arr); }       // ok: whole array field
 
-    // _Unsafe { __assume_initialized(&w.arr[0]); }     // error: subscript in path
-    // _Unsafe { __assume_initialized(&o.s[0].arr); }   // error: subscript in middle
-    // _Unsafe { __assume_initialized(&o.s[0].arr[0]); }// error: subscript at end
+    // UNSAFE { __assume_initialized(&w.arr[0]); }     // error: subscript in path
+    // UNSAFE { __assume_initialized(&o.s[0].arr); }   // error: subscript in middle
+    // UNSAFE { __assume_initialized(&o.s[0].arr[0]); }// error: subscript at end
 }
 ```
 
 ```c
 // Path-sensitive:
-_Safe void example(int cond) {
+SAFE void example(int cond) {
     int x;
-    if (cond) { _Unsafe { __assume_initialized(&x); } }
+    if (cond) { UNSAFE { __assume_initialized(&x); } }
     int y = x;  // error: possibly uninitialized (not all paths)
 }
 ```
@@ -445,7 +445,7 @@ _Safe void example(int cond) {
 | Mode | Behavior |
 |------|----------|
 | `none` | Disable initialization analysis |
-| `safeonly` (default) | Check in `_Safe` zones only; `ensure_init` contract verification always active |
+| `safeonly` (default) | Check in `SAFE` zones only; `ensure_init` contract verification always active |
 | `all` | Check in all code (including non-safe) |
 
 Note: `ensure_init` contract verification is active whenever mode is not `none`, even outside safe zones.

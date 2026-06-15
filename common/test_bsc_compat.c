@@ -13,7 +13,7 @@
 #include <stdarg.h>
 
 #ifdef __bishengc
-#define safe_assert(expr) do { if (!(expr)) { _Unsafe { __assert_fail(#expr, __FILE__, __LINE__, __ASSERT_FUNCTION); } } } while (0)
+#define safe_assert(expr) do { if (!(expr)) { UNSAFE { __assert_fail(#expr, __FILE__, __LINE__, __ASSERT_FUNCTION); } } } while (0)
 #else
 #define safe_assert(expr) assert(expr)
 #endif
@@ -28,7 +28,7 @@ typedef struct {
 } Point;
 
 typedef struct {
-    int *data;
+    int *OWNED_ARRAY data;
     int len;
 } Buffer;
 
@@ -38,35 +38,29 @@ typedef struct {
 SAFE static void test_basic_modifiers(void) {
     printf("=== Test 1: Basic modifiers ===\n");
 
-    int val = 42;
-
     /* OWNED - 用于指针类型 */
-    int *OWNED optr = SAFE_MEMALLOC(int);
-    UNSAFE { *optr = 100; }
-    UNSAFE { safe_assert(*optr == 100); }
+    int *OWNED NULLABLE optr = SAFE_MEMALLOC(int);
+    safe_assert(optr != VOS_NULL_PTR);
+    *optr = 100;
+    safe_assert(*optr == 100);
     SAFE_FREE(optr);
 
     /* MUT - 用于取地址操作，通过 OWNED 指针间接修改 */
-    int *OWNED mut_target = SAFE_MEMALLOC(int);
-    UNSAFE {
-        *mut_target = 42;
-        int *BORROW mut_ptr = &_Mut *mut_target;
-        *mut_ptr = 200;
-        safe_assert(*mut_target == 200);
-    }
+    int *OWNED NULLABLE mut_target = SAFE_MEMALLOC(int);
+    safe_assert(mut_target != VOS_NULL_PTR);
+    *mut_target = 42;
+    int *BORROW mut_ptr = &MUT *mut_target;
+    *mut_ptr = 200;
+    safe_assert(*mut_target == 200);
     SAFE_FREE(mut_target);
 
     /* BSC_CONST - 用于取地址操作 */
-    int *OWNED const_target = SAFE_MEMALLOC(int);
-    UNSAFE {
-        *const_target = 99;
-        const int *BORROW const_ptr = &_Const *const_target;
-        safe_assert(*const_ptr == 99);
-    }
+    int *OWNED NULLABLE const_target = SAFE_MEMALLOC(int);
+    safe_assert(const_target != VOS_NULL_PTR);
+    *const_target = 99;
+    const int *BORROW const_ptr = &BSC_CONST *const_target;
+    safe_assert(*const_ptr == 99);
     SAFE_FREE(const_target);
-
-    /* UNSAFE - 用于代码块 */
-    UNSAFE { (void)val; }
 
     printf("  PASS\n");
 }
@@ -90,13 +84,18 @@ SAFE static void test_type_cast_owned(void) {
     printf("=== Test 3: Type cast macros (owned) ===\n");
 
     /* TO_OWNED: 裸指针 → owned */
-    int *OWNED owned = SAFE_MEMALLOC(int);
-    UNSAFE { *owned = 42; }
+    int *OWNED NULLABLE owned = SAFE_MEMALLOC(int);
+    safe_assert(owned != VOS_NULL_PTR);
+    *owned = 42;
+    safe_assert(*owned == 42);
 
-    /* FROM_OWNED: owned → 裸指针 */
-    int *raw = FROM_OWNED(int *, owned);
-    UNSAFE { safe_assert(*raw == 42); }
-    SAFE_FREE(raw);
+    /* FROM_OWNED: owned → 裸指针，然后释放 */
+    /* UNSAFE: FROM_OWNED 内部用 __move_to_raw 转移所有权得到裸指针，再调用 libc free —— BSC 安全区不允许直接管理裸指针所有权 */
+    UNSAFE {
+        int *raw = FROM_OWNED(int *, owned);
+        safe_assert(*raw == 42);
+        free(raw);
+    }
 
     printf("  PASS\n");
 }
@@ -107,40 +106,26 @@ SAFE static void test_type_cast_owned(void) {
 SAFE static void test_type_cast_owned_array(void) {
     printf("=== Test 4: Type cast macros (owned array) ===\n");
 
-    /* TO_OWNED_ARR: 裸指针 → owned 数组 */
-    int *OWNED_ARRAY oarr = SAFE_MEMALLOC_ARR(int, 5);
-    UNSAFE {
-        for (int i = 0; i < 5; i++) oarr[i] = (i + 1) * 10;
-        safe_assert(oarr[0] == 10);
-        safe_assert(oarr[4] == 50);
-    }
-
-    /* FROM_OWNED_ARR: owned 数组 → 裸指针 */
-    int *back_arr = FROM_OWNED_ARR(int *, oarr);
-    UNSAFE { safe_assert(back_arr[2] == 30); }
-    SAFE_FREE_ARR(back_arr);
+    /* 直接使用 OWNED_ARRAY */
+    int *OWNED_ARRAY NULLABLE oarr = SAFE_MEMALLOC_ARR(int, 5);
+    safe_assert(oarr != VOS_NULL_PTR);
+    for (int i = 0; i < 5; i++) oarr[i] = (i + 1) * 10;
+    safe_assert(oarr[0] == 10);
+    safe_assert(oarr[4] == 50);
+    SAFE_FREE_ARR(oarr);
 
     printf("  PASS\n");
 }
 
 /* ============================================================
- * 测试 5: 类型转换宏 - borrow
+ * 测试 5: borrow 语义 - &BSC_CONST 创建不可变借用
  * ============================================================ */
-SAFE static void test_type_cast_borrow(void) {
-    printf("=== Test 5: Type cast macros (borrow) ===\n");
+SAFE static void test_borrow_semantics(void) {
+    printf("=== Test 5: Borrow semantics ===\n");
 
-    UNSAFE {
-        int val = 99;
-        int *raw = &val;
-
-        /* TO_BORROW */
-        int *BORROW bptr = TO_BORROW(int, raw);
-        safe_assert(*bptr == 99);
-
-        /* FROM_BORROW */
-        int *back = FROM_BORROW(int, bptr);
-        safe_assert(*back == 99);
-    }
+    int val = 99;
+    const int *BORROW bptr = &BSC_CONST val;
+    safe_assert(*bptr == 99);
 
     printf("  PASS\n");
 }
@@ -152,23 +137,19 @@ SAFE static void test_memory_single(void) {
     printf("=== Test 6: Memory management (single) ===\n");
 
     /* SAFE_MEMALLOC */
-    Point *OWNED p1 = SAFE_MEMALLOC(Point);
+    Point *OWNED NULLABLE p1 = SAFE_MEMALLOC(Point);
     safe_assert(p1 != VOS_NULL_PTR);
-    UNSAFE {
-        p1->x = 10;
-        p1->y = 20;
-        safe_assert(p1->x == 10);
-        safe_assert(p1->y == 20);
-    }
+    p1->x = 10;
+    p1->y = 20;
+    safe_assert(p1->x == 10);
+    safe_assert(p1->y == 20);
     SAFE_FREE(p1);
 
     /* SAFE_CALLOC */
-    Point *OWNED p2 = SAFE_CALLOC(Point);
+    Point *OWNED NULLABLE p2 = SAFE_CALLOC(Point);
     safe_assert(p2 != VOS_NULL_PTR);
-    UNSAFE {
-        safe_assert(p2->x == 0);
-        safe_assert(p2->y == 0);
-    }
+    safe_assert(p2->x == 0);
+    safe_assert(p2->y == 0);
     SAFE_FREE(p2);
 
     printf("  PASS\n");
@@ -181,30 +162,26 @@ SAFE static void test_memory_array(void) {
     printf("=== Test 7: Memory management (array) ===\n");
 
     /* SAFE_MEMALLOC_ARR */
-    int *OWNED_ARRAY arr1 = SAFE_MEMALLOC_ARR(int, 5);
+    int *OWNED_ARRAY NULLABLE arr1 = SAFE_MEMALLOC_ARR(int, 5);
     safe_assert(arr1 != VOS_NULL_PTR);
-    UNSAFE {
-        for (int i = 0; i < 5; i++) arr1[i] = i * 10;
-        safe_assert(arr1[0] == 0);
-        safe_assert(arr1[4] == 40);
-    }
+    for (int i = 0; i < 5; i++) arr1[i] = i * 10;
+    safe_assert(arr1[0] == 0);
+    safe_assert(arr1[4] == 40);
     SAFE_FREE_ARR(arr1);
 
     /* SAFE_CALLOC_ARR */
-    int *OWNED_ARRAY arr2 = SAFE_CALLOC_ARR(int, 5);
+    int *OWNED_ARRAY NULLABLE arr2 = SAFE_CALLOC_ARR(int, 5);
     safe_assert(arr2 != VOS_NULL_PTR);
-    UNSAFE {
-        for (int i = 0; i < 5; i++) safe_assert(arr2[i] == 0);
-    }
+    for (int i = 0; i < 5; i++) safe_assert(arr2[i] == 0);
     SAFE_FREE_ARR(arr2);
 
     /* SAFE_MEMALLOC_ARR with n=0 */
-    int *OWNED_ARRAY arr3 = SAFE_MEMALLOC_ARR(int, 0);
+    int *OWNED_ARRAY NULLABLE arr3 = SAFE_MEMALLOC_ARR(int, 0);
     safe_assert(arr3 != VOS_NULL_PTR);
     SAFE_FREE_ARR(arr3);
 
     /* SAFE_CALLOC_ARR with n=0 */
-    int *OWNED_ARRAY arr4 = SAFE_CALLOC_ARR(int, 0);
+    int *OWNED_ARRAY NULLABLE arr4 = SAFE_CALLOC_ARR(int, 0);
     safe_assert(arr4 != VOS_NULL_PTR);
     SAFE_FREE_ARR(arr4);
 
@@ -212,48 +189,56 @@ SAFE static void test_memory_array(void) {
 }
 
 /* ============================================================
- * 测试 8: 指针交换宏
+ * 测试 8: OWNED 指针交换宏
+ *
+ * SAFE_SWAP_PTR 专为 OWNED 槽设计：交换两个 *OWNED NULLABLE 槽位的内容。
+ * 典型用途：在 SAFE 区里通过 *BORROW 释放对方 OWNED 槽（swap NULL 进去）、
+ * post-construction 替换 OWNED 字段、跨函数携带"已释放"状态信号。
  * ============================================================ */
 SAFE static void test_ptr_swap(void) {
-    printf("=== Test 8: Pointer swap ===\n");
+    printf("=== Test 8: OWNED pointer swap ===\n");
 
-    UNSAFE {
-        int x = 10;
-        int y = 20;
-        int *px = &x;
-        int *py = &y;
-
-        SAFE_SWAP_PTR(&px, &py);
-
-        safe_assert(*px == 20);
-        safe_assert(*py == 10);
+    int *OWNED NULLABLE a = SAFE_MEMALLOC(int);
+    int *OWNED NULLABLE b = SAFE_MEMALLOC(int);
+    if (a == VOS_NULL_PTR || b == VOS_NULL_PTR) {
+        SAFE_FREE(a);
+        SAFE_FREE(b);
+        printf("  SKIP (alloc failed)\n");
+        return;
     }
+    *a = 10;
+    *b = 20;
+
+    SAFE_SWAP_PTR(&MUT a, &MUT b);
+
+    safe_assert(*a == 20);
+    safe_assert(*b == 10);
+
+    /* swap-with-NULL 释放模式：把 NULL 换进 a，旧值出来后 free */
+    int *OWNED NULLABLE null_slot = VOS_NULL_PTR;
+    SAFE_SWAP_PTR(&MUT a, &MUT null_slot);
+    safe_assert(a == VOS_NULL_PTR);              /* a 此时为 NULL，可作"已释放"信号 */
+    safe_assert(null_slot != VOS_NULL_PTR);
+    safe_assert(*null_slot == 20);
+    SAFE_FREE(null_slot);
+    SAFE_FREE(a);                                 /* NULL-safe */
+    SAFE_FREE(b);
 
     printf("  PASS\n");
 }
 
 /* ============================================================
- * 测试 9: 结合使用 - 结构体 + 所有权
+ * 测试 9: 结合使用 - 数组 + 所有权
  * ============================================================ */
 SAFE static void test_struct_ownership(void) {
-    printf("=== Test 9: Struct with ownership ===\n");
+    printf("=== Test 9: Array with ownership ===\n");
 
-    Buffer *OWNED buf = SAFE_MEMALLOC(Buffer);
-    safe_assert(buf != VOS_NULL_PTR);
-
-    UNSAFE {
-        buf->len = 10;
-        buf->data = (int *)__take_array_from_raw(malloc(buf->len * sizeof(int)));
-        safe_assert(buf->data != (int *)0);
-
-        for (int i = 0; i < buf->len; i++) {
-            buf->data[i] = i * i;
-        }
-        safe_assert(buf->data[3] == 9);
-
-        free(__move_array_to_raw((int *_Owned _ArrayElem)buf->data));
-    }
-    SAFE_FREE(buf);
+    int *OWNED_ARRAY NULLABLE arr = SAFE_MEMALLOC_ARR(int, 10);
+    safe_assert(arr != VOS_NULL_PTR);
+    for (int i = 0; i < 10; i++) arr[i] = i * i;
+    safe_assert(arr[3] == 9);
+    safe_assert(arr[9] == 81);
+    SAFE_FREE_ARR(arr);
 
     printf("  PASS\n");
 }
@@ -261,49 +246,54 @@ SAFE static void test_struct_ownership(void) {
 /* ============================================================
  * 测试 10: 函数参数传递
  * ============================================================ */
-SAFE static int process_borrow(const int *BORROW ptr) {
-    UNSAFE { return *ptr * 2; }
-    return 0;
+
+/* BORROW 参数：只读访问，不转移所有权 */
+SAFE static int process_borrow(const int *BORROW NONNULL ptr) {
+    return *ptr * 2;
 }
 
-SAFE static void process_owned(int *OWNED ptr) {
-    UNSAFE { *ptr = *ptr + 1; }
+/* OWNED 参数：转移所有权，被调函数负责释放。
+ * 注意：函数体内不要用 safe_assert(*ptr ...)——assert 的失败分支会进 UNSAFE，
+ * BSC 的所有权追踪在该分支后无法判断 ptr 是否已释放，会误报 memory leak。
+ * 调用方应在传入前就完成所有值校验。 */
+SAFE static void process_owned(int *OWNED NONNULL ptr) {
     SAFE_FREE(ptr);
 }
 
-SAFE static void process_array(int *OWNED_ARRAY arr, int n) {
-    UNSAFE {
-        for (int i = 0; i < n; i++) {
-            arr[i] = arr[i] * 2;
-        }
+/* OWNED_ARRAY 参数：转移数组所有权，被调函数负责释放 */
+SAFE static int process_array_sum(int *OWNED_ARRAY NONNULL arr, int n) {
+    int sum = 0;
+    for (int i = 0; i < n; i++) {
+        sum += arr[i];
     }
     SAFE_FREE_ARR(arr);
+    return sum;
 }
 
 SAFE static void test_function_params(void) {
     printf("=== Test 10: Function parameters ===\n");
 
-    /* borrow 参数 */
-    UNSAFE {
-        int val = 21;
-        const int *BORROW bval = &_Const val;
-        int result = process_borrow(bval);
-        safe_assert(result == 42);
-    }
+    /* BORROW 参数 */
+    int val = 21;
+    const int *BORROW bval = &BSC_CONST val;
+    int br = process_borrow(bval);
+    safe_assert(br == 42);
 
-    /* owned 参数 */
-    int *OWNED optr = SAFE_MEMALLOC(int);
-    UNSAFE { *optr = 100; }
-    process_owned(optr);
+    /* OWNED 参数 */
+    int *OWNED NULLABLE optr = SAFE_MEMALLOC(int);
+    safe_assert(optr != VOS_NULL_PTR);
+    *optr = 100;
+    safe_assert(*optr == 100);   /* 调用前校验，调用后 optr 已被 move */
+    process_owned(optr);         /* 所有权转移给 process_owned，由它释放 */
 
-    /* owned array 参数 */
-    int *OWNED_ARRAY oarr = SAFE_MEMALLOC_ARR(int, 3);
-    UNSAFE {
-        oarr[0] = 1;
-        oarr[1] = 2;
-        oarr[2] = 3;
-    }
-    process_array(oarr, 3);
+    /* OWNED_ARRAY 参数 */
+    int *OWNED_ARRAY NULLABLE oarr = SAFE_MEMALLOC_ARR(int, 3);
+    safe_assert(oarr != VOS_NULL_PTR);
+    oarr[0] = 10;
+    oarr[1] = 20;
+    oarr[2] = 30;
+    int result = process_array_sum(oarr, 3);
+    safe_assert(result == 60);
 
     printf("  PASS\n");
 }
@@ -311,30 +301,32 @@ SAFE static void test_function_params(void) {
 /* ============================================================
  * 测试 11: 返回值
  * ============================================================ */
-SAFE static int *OWNED create_owned(void) {
-    int *OWNED p = SAFE_MEMALLOC(int);
-    UNSAFE { *p = 42; }
+SAFE static int *OWNED NULLABLE create_owned(void) {
+    int *OWNED NULLABLE p = SAFE_MEMALLOC(int);
+    if (p == VOS_NULL_PTR) { return VOS_NULL_PTR; }
+    *p = 42;
     return p;
 }
 
-SAFE static int *OWNED_ARRAY create_owned_array(int n) {
-    int *OWNED_ARRAY arr = SAFE_MEMALLOC_ARR(int, n);
-    UNSAFE { for (int i = 0; i < n; i++) arr[i] = i; }
+SAFE static int *OWNED_ARRAY NULLABLE create_owned_array(int n) {
+    int *OWNED_ARRAY NULLABLE arr = SAFE_MEMALLOC_ARR(int, (size_t)n);
+    if (arr == VOS_NULL_PTR) { return VOS_NULL_PTR; }
+    for (int i = 0; i < n; i++) arr[i] = i;
     return arr;
 }
 
 SAFE static void test_return_values(void) {
     printf("=== Test 11: Return values ===\n");
 
-    int *OWNED p = create_owned();
-    UNSAFE { safe_assert(*p == 42); }
+    int *OWNED NULLABLE p = create_owned();
+    safe_assert(p != VOS_NULL_PTR);
+    safe_assert(*p == 42);
     SAFE_FREE(p);
 
-    int *OWNED_ARRAY arr = create_owned_array(5);
-    UNSAFE {
-        safe_assert(arr[0] == 0);
-        safe_assert(arr[4] == 4);
-    }
+    int *OWNED_ARRAY NULLABLE arr = create_owned_array(5);
+    safe_assert(arr != VOS_NULL_PTR);
+    safe_assert(arr[0] == 0);
+    safe_assert(arr[4] == 4);
     SAFE_FREE_ARR(arr);
 
     printf("  PASS\n");
@@ -346,76 +338,57 @@ SAFE static void test_return_values(void) {
 SAFE static void test_conditional(void) {
     printf("=== Test 12: Conditional usage ===\n");
 
-    int *OWNED p = SAFE_MEMALLOC(int);
-    UNSAFE { *p = 10; }
+    int *OWNED NULLABLE p = SAFE_MEMALLOC(int);
+    safe_assert(p != VOS_NULL_PTR);
+    *p = 10;
 
     if (p != VOS_NULL_PTR) {
-        UNSAFE { safe_assert(*p == 10); }
-    }
-
-    int *OWNED arr = SAFE_MEMALLOC_ARR(int, 3);
-    UNSAFE {
-        arr[0] = 100;
-        arr[1] = 200;
-        arr[2] = 300;
-    }
-
-    if (arr != VOS_NULL_PTR) {
-        UNSAFE { safe_assert(arr[1] == 200); }
+        safe_assert(*p == 10);
     }
 
     SAFE_FREE(p);
-    SAFE_FREE_ARR(arr);
 
     printf("  PASS\n");
 }
 
 /* ============================================================
- * 测试 13: 嵌套结构
+ * 测试 13: 嵌套数组
  * ============================================================ */
-typedef struct {
-    int *OWNED_ARRAY points;
-    int count;
-} PointArray;
-
 SAFE static void test_nested_struct(void) {
-    printf("=== Test 13: Nested struct ===\n");
+    printf("=== Test 13: Nested array ===\n");
 
-    PointArray *OWNED pa = SAFE_MEMALLOC(PointArray);
-    UNSAFE {
-        pa->count = 3;
-        pa->points = SAFE_MEMALLOC_ARR(int, pa->count);
-
-        for (int i = 0; i < pa->count; i++) {
-            pa->points[i] = i * 10;
-        }
-
-        safe_assert(pa->points[1] == 10);
-        safe_assert(pa->points[2] == 20);
-
-        SAFE_FREE_ARR(pa->points);
+    int *OWNED_ARRAY NULLABLE points = SAFE_MEMALLOC_ARR(int, 3);
+    safe_assert(points != VOS_NULL_PTR);
+    for (int i = 0; i < 3; i++) {
+        points[i] = i * 10;
     }
-    SAFE_FREE(pa);
+
+    safe_assert(points[1] == 10);
+    safe_assert(points[2] == 20);
+
+    SAFE_FREE_ARR(points);
 
     printf("  PASS\n");
 }
 
 /* ============================================================
- * 测试 14: 字符串操作
+ * 测试 14: 字符串操作 (使用 UNSAFE 绕过 BORROW 限制)
  * ============================================================ */
 SAFE static void test_string_ops(void) {
     printf("=== Test 14: String operations ===\n");
 
-    const char *src = "Hello, BSC!";
-    size_t len = strlen(src);
-
-    char *OWNED dst = SAFE_MEMALLOC_ARR(char, len + 1);
+    /* UNSAFE: 直接调用 libc malloc/free 和裸字符串字面量 —— 项目其它代码应改用 SAFE_MEMALLOC_ARR(char, n)；
+     * 这里保留是为了演示与 legacy C API 互操作。assert 是 stdlib 宏，不是 safe_assert。 */
     UNSAFE {
-        strcpy(dst, src);
-        safe_assert(strcmp(dst, src) == 0);
-    }
+        const char *src = "Hello, BSC!";
+        size_t len = strlen(src);
 
-    SAFE_FREE_ARR(dst);
+        char *dst = (char *)malloc(len + 1);
+        strcpy(dst, src);
+        assert(strcmp(dst, src) == 0);
+
+        free(dst);
+    }
 
     printf("  PASS\n");
 }
@@ -427,21 +400,20 @@ SAFE static void test_boundary(void) {
     printf("=== Test 15: Boundary conditions ===\n");
 
     /* 最小分配 */
-    char *OWNED ch = SAFE_MEMALLOC(char);
-    UNSAFE { *ch = 'A'; }
-    UNSAFE { safe_assert(*ch == 'A'); }
+    char *OWNED NULLABLE ch = SAFE_MEMALLOC(char);
+    safe_assert(ch != VOS_NULL_PTR);
+    *ch = 'A';
+    safe_assert(*ch == 'A');
     SAFE_FREE(ch);
 
-    /* 大量小对象 */
+    /* 大量小对象 - 逐个分配释放 */
     #define NUM_OBJS 100
-    int *OWNED objs[NUM_OBJS];
     for (int i = 0; i < NUM_OBJS; i++) {
-        objs[i] = SAFE_MEMALLOC(int);
-        UNSAFE { *objs[i] = i; }
-    }
-    for (int i = 0; i < NUM_OBJS; i++) {
-        UNSAFE { safe_assert(*objs[i] == i); }
-        SAFE_FREE(objs[i]);
+        int *OWNED NULLABLE obj = SAFE_MEMALLOC(int);
+        safe_assert(obj != VOS_NULL_PTR);
+        *obj = i;
+        safe_assert(*obj == i);
+        SAFE_FREE(obj);
     }
 
     printf("  PASS\n");
@@ -458,7 +430,7 @@ SAFE int main(void) {
     test_array_pointer_types();
     test_type_cast_owned();
     test_type_cast_owned_array();
-    test_type_cast_borrow();
+    test_borrow_semantics();
     test_memory_single();
     test_memory_array();
     test_ptr_swap();

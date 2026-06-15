@@ -1,6 +1,6 @@
 # Ownership Errors (BSC-E01xx)
 
-This document covers all ownership-related diagnostics emitted by the BishengC (BSC) compiler. Ownership errors arise from BSC's `_Owned` pointer system, which tracks heap-memory ownership at compile time. When a pointer is qualified with `_Owned`, the compiler enforces that ownership is transferred exactly once and that memory is freed before the owning variable goes out of scope.
+This document covers all ownership-related diagnostics emitted by the BishengC (BSC) compiler. Ownership errors arise from BSC's `OWNED` pointer system, which tracks heap-memory ownership at compile time. When a pointer is qualified with `OWNED`, the compiler enforces that ownership is transferred exactly once and that memory is freed before the owning variable goes out of scope.
 
 ---
 
@@ -13,42 +13,42 @@ This document covers all ownership-related diagnostics emitted by the BishengC (
   - [BSC-E0104 Use of uninitialized value](#bsc-e0104-use-of-uninitialized-value)
   - [BSC-E0105 Use of possibly uninitialized value](#bsc-e0105-use-of-possibly-uninitialized-value)
 - [Assign Errors](#assign-errors)
-  - [BSC-E0106 Assign to _Owned value](#bsc-e0106-assign-to-_owned-value)
+  - [BSC-E0106 Assign to OWNED value](#bsc-e0106-assign-to-_owned-value)
   - [BSC-E0107 Assign to partially moved value](#bsc-e0107-assign-to-partially-moved-value)
   - [BSC-E0108 Assign to possibly partially moved value](#bsc-e0108-assign-to-possibly-partially-moved-value)
   - [BSC-E0109 Assign to all moved value](#bsc-e0109-assign-to-all-moved-value)
   - [BSC-E0110 Assign to part of uninitialized value](#bsc-e0110-assign-to-part-of-uninitialized-value)
-  - [BSC-E0111 Assign to part of _Owned value](#bsc-e0111-assign-to-part-of-_owned-value)
+  - [BSC-E0111 Assign to part of OWNED value](#bsc-e0111-assign-to-part-of-_owned-value)
   - [BSC-E0112 Assign to part of moved value](#bsc-e0112-assign-to-part-of-moved-value)
-  - [BSC-E0113 Assign to subfield _Owned value](#bsc-e0113-assign-to-subfield-_owned-value)
+  - [BSC-E0113 Assign to subfield OWNED value](#bsc-e0113-assign-to-subfield-_owned-value)
 - [Cast Errors](#cast-errors)
   - [BSC-E0114 Invalid cast of moved or uninitialized value](#bsc-e0114-invalid-cast-of-moved-or-uninitialized-value)
-  - [BSC-E0115 Invalid cast of _Owned value](#bsc-e0115-invalid-cast-of-_owned-value)
+  - [BSC-E0115 Invalid cast of OWNED value](#bsc-e0115-invalid-cast-of-_owned-value)
   - [BSC-E0116 Invalid cast of uninit value](#bsc-e0116-invalid-cast-of-uninit-value)
   - [BSC-E0117 Invalid cast of not all moved value](#bsc-e0117-invalid-cast-of-not-all-moved-value)
 - [Memory Leak Errors](#memory-leak-errors)
   - [BSC-E0118 Memory leak of value](#bsc-e0118-memory-leak-of-value)
   - [BSC-E0119 Field memory leak of value](#bsc-e0119-field-memory-leak-of-value)
-  - [BSC-E0120 Partially moved _Owned struct at scope end](#bsc-e0120-partially-moved-_owned-struct-at-scope-end)
-  - [BSC-E0121 Destructor for _Owned struct incorrect](#bsc-e0121-destructor-for-_owned-struct-incorrect)
+  - [BSC-E0120 Partially moved OWNED struct at scope end](#bsc-e0120-partially-moved-_owned-struct-at-scope-end)
+  - [BSC-E0121 Destructor for OWNED struct incorrect](#bsc-e0121-destructor-for-_owned-struct-incorrect)
 - [Type Qualification Errors](#type-qualification-errors)
-  - [BSC-E0122 Declaration cannot be qualified by _Owned](#bsc-e0122-declaration-cannot-be-qualified-by-_owned)
-  - [BSC-E0123 Indirect _Owned type check](#bsc-e0123-indirect-_owned-type-check)
-  - [BSC-E0124 Incompatible _Owned function pointer cast](#bsc-e0124-incompatible-_owned-function-pointer-cast)
-  - [BSC-E0125 Incompatible _Owned types cast](#bsc-e0125-incompatible-_owned-types-cast)
+  - [BSC-E0122 Declaration cannot be qualified by OWNED](#bsc-e0122-declaration-cannot-be-qualified-by-_owned)
+  - [BSC-E0123 Indirect OWNED type check](#bsc-e0123-indirect-_owned-type-check)
+  - [BSC-E0124 Incompatible OWNED function pointer cast](#bsc-e0124-incompatible-_owned-function-pointer-cast)
+  - [BSC-E0125 Incompatible OWNED types cast](#bsc-e0125-incompatible-_owned-types-cast)
   - [BSC-E0126 Temporary variable memory leak](#bsc-e0126-temporary-variable-memory-leak)
-  - [BSC-E0127 Non-pointer type qualified by _Owned](#bsc-e0127-non-pointer-type-qualified-by-_owned)
-  - [BSC-E0128 _Owned and _Borrow conflict](#bsc-e0128-_owned-and-_borrow-conflict)
-- [Operator Errors on _Owned Types](#operator-errors-on-_owned-types)
-  - [BSC-E0129 Invalid binary expression on _Owned types](#bsc-e0129-invalid-binary-expression-on-_owned-types)
-  - [BSC-E0130 Invalid unary expression on _Owned types](#bsc-e0130-invalid-unary-expression-on-_owned-types)
-  - [BSC-E0131 ArraySubscript on _Owned pointer](#bsc-e0131-arraysubscript-on-_owned-pointer)
+  - [BSC-E0127 Non-pointer type qualified by OWNED](#bsc-e0127-non-pointer-type-qualified-by-_owned)
+  - [BSC-E0128 OWNED and BORROW conflict](#bsc-e0128-_owned-and-_borrow-conflict)
+- [Operator Errors on OWNED Types](#operator-errors-on-_owned-types)
+  - [BSC-E0129 Invalid binary expression on OWNED types](#bsc-e0129-invalid-binary-expression-on-_owned-types)
+  - [BSC-E0130 Invalid unary expression on OWNED types](#bsc-e0130-invalid-unary-expression-on-_owned-types)
+  - [BSC-E0131 ArraySubscript on OWNED pointer](#bsc-e0131-arraysubscript-on-_owned-pointer)
 
 ---
 
 ## Use Errors
 
-These errors occur when an `_Owned` value is used after its ownership has been moved or before it has been initialized.
+These errors occur when an `OWNED` value is used after its ownership has been moved or before it has been initialized.
 
 ---
 
@@ -61,13 +61,13 @@ These errors occur when an `_Owned` value is used after its ownership has been m
 | **Message** | `use of moved value: '%0'` |
 
 **Cause:**
-An `_Owned` pointer was used after its ownership was transferred (moved) to another variable or consumed by a function call. Once ownership moves, the source variable becomes invalid and cannot be read, dereferenced, or passed to another function. The compiler tracks these moves and flags any subsequent use of the invalidated variable.
+An `OWNED` pointer was used after its ownership was transferred (moved) to another variable or consumed by a function call. Once ownership moves, the source variable becomes invalid and cannot be read, dereferenced, or passed to another function. The compiler tracks these moves and flags any subsequent use of the invalidated variable.
 
 **Bad code:**
 ```c
 void example(void) {
-    int *_Owned p = safe_malloc<int>(42);
-    int *_Owned q = p;   // ownership moves from p to q
+    int *OWNED p = safe_malloc<int>(42);
+    int *OWNED q = p;   // ownership moves from p to q
     *p = 10;             // error: use of moved value: `p`
 }
 ```
@@ -80,9 +80,9 @@ void example(void) {
 **Good code:**
 ```c
 void example(void) {
-    int *_Owned p = safe_malloc<int>(42);
+    int *OWNED p = safe_malloc<int>(42);
     *p = 10;             // use p before transferring ownership
-    int *_Owned q = p;   // ownership moves from p to q
+    int *OWNED q = p;   // ownership moves from p to q
     free_owned<int>(q);
 }
 ```
@@ -100,20 +100,20 @@ void example(void) {
 | **Message** | `use of partially moved value: '%0', %1 moved` |
 
 **Cause:**
-A struct or composite value containing `_Owned` pointer fields was used after one or more (but not all) of its `_Owned` fields had their ownership moved out. The struct is in a partially valid state: some fields are still owned while others have been invalidated. Using the struct as a whole is not permitted because the moved fields are no longer valid.
+A struct or composite value containing `OWNED` pointer fields was used after one or more (but not all) of its `OWNED` fields had their ownership moved out. The struct is in a partially valid state: some fields are still owned while others have been invalidated. Using the struct as a whole is not permitted because the moved fields are no longer valid.
 
 **Bad code:**
 ```c
-_Owned struct Pair {
-    int *_Owned first;
-    int *_Owned second;
+OWNED struct Pair {
+    int *OWNED first;
+    int *OWNED second;
 };
 
 void example(void) {
-    _Owned struct Pair pair;
+    OWNED struct Pair pair;
     pair.first = safe_malloc<int>(1);
     pair.second = safe_malloc<int>(2);
-    int *_Owned a = pair.first;   // pair.first is moved
+    int *OWNED a = pair.first;   // pair.first is moved
     consume(pair);                // error: use of partially moved value: `pair`, first moved
 }
 ```
@@ -126,10 +126,10 @@ void example(void) {
 **Good code:**
 ```c
 void example(void) {
-    _Owned struct Pair pair;
+    OWNED struct Pair pair;
     pair.first = safe_malloc<int>(1);
     pair.second = safe_malloc<int>(2);
-    int *_Owned a = pair.first;        // pair.first is moved
+    int *OWNED a = pair.first;        // pair.first is moved
     pair.first = safe_malloc<int>(3);  // reinitialize the moved field
     consume(pair);                     // OK: pair is fully valid again
     free_owned<int>(a);
@@ -149,21 +149,21 @@ void example(void) {
 | **Message** | `use of all moved value: '%0'` |
 
 **Cause:**
-A struct or composite value was used after all of its `_Owned` fields had their ownership moved out individually. The entire struct is now invalid because every owned field has been transferred elsewhere. This is distinct from a simple move of the struct itself -- here each field was moved separately, leaving the struct completely drained.
+A struct or composite value was used after all of its `OWNED` fields had their ownership moved out individually. The entire struct is now invalid because every owned field has been transferred elsewhere. This is distinct from a simple move of the struct itself -- here each field was moved separately, leaving the struct completely drained.
 
 **Bad code:**
 ```c
-_Owned struct Pair {
-    int *_Owned first;
-    int *_Owned second;
+OWNED struct Pair {
+    int *OWNED first;
+    int *OWNED second;
 };
 
 void example(void) {
-    _Owned struct Pair pair;
+    OWNED struct Pair pair;
     pair.first = safe_malloc<int>(1);
     pair.second = safe_malloc<int>(2);
-    int *_Owned a = pair.first;
-    int *_Owned b = pair.second;
+    int *OWNED a = pair.first;
+    int *OWNED b = pair.second;
     consume(pair);   // error: use of all moved value: `pair`
 }
 ```
@@ -176,11 +176,11 @@ void example(void) {
 **Good code:**
 ```c
 void example(void) {
-    _Owned struct Pair pair;
+    OWNED struct Pair pair;
     pair.first = safe_malloc<int>(1);
     pair.second = safe_malloc<int>(2);
-    int *_Owned a = pair.first;
-    int *_Owned b = pair.second;
+    int *OWNED a = pair.first;
+    int *OWNED b = pair.second;
     // Use a and b directly instead of pair
     free_owned<int>(a);
     free_owned<int>(b);
@@ -200,25 +200,25 @@ void example(void) {
 | **Message** | `use of uninitialized value: '%0'` |
 
 **Cause:**
-An `_Owned` pointer variable was used before any value was assigned to it. Unlike regular C pointers where reading an uninitialized variable is merely undefined behavior, BSC treats this as a hard error for `_Owned` pointers. The compiler requires every `_Owned` variable to be definitively initialized before use to prevent double-free or use-after-free scenarios.
+An `OWNED` pointer variable was used before any value was assigned to it. Unlike regular C pointers where reading an uninitialized variable is merely undefined behavior, BSC treats this as a hard error for `OWNED` pointers. The compiler requires every `OWNED` variable to be definitively initialized before use to prevent double-free or use-after-free scenarios.
 
 **Bad code:**
 ```c
 void example(void) {
-    int *_Owned p;
+    int *OWNED p;
     *p = 42;       // error: use of uninitialized value: `p`
 }
 ```
 
 **Fix strategies:**
-- Initialize the `_Owned` pointer at declaration using `safe_malloc` or another allocating function.
+- Initialize the `OWNED` pointer at declaration using `safe_malloc` or another allocating function.
 - Assign a value to the pointer before using it.
 - If the pointer may not need allocation in all paths, initialize it to a known value and check before use.
 
 **Good code:**
 ```c
 void example(void) {
-    int *_Owned p = safe_malloc<int>(0);
+    int *OWNED p = safe_malloc<int>(0);
     *p = 42;       // OK: p is initialized
     free_owned<int>(p);
 }
@@ -237,12 +237,12 @@ void example(void) {
 | **Message** | `use of possibly uninitialized value: '%0'` |
 
 **Cause:**
-An `_Owned` pointer was used on a code path where it might not have been initialized. This typically happens when the variable is initialized inside a conditional branch but used unconditionally afterward. The compiler performs flow-sensitive analysis and detects that at least one execution path reaches the use without a prior initialization.
+An `OWNED` pointer was used on a code path where it might not have been initialized. This typically happens when the variable is initialized inside a conditional branch but used unconditionally afterward. The compiler performs flow-sensitive analysis and detects that at least one execution path reaches the use without a prior initialization.
 
 **Bad code:**
 ```c
 void example(int cond) {
-    int *_Owned p;
+    int *OWNED p;
     if (cond) {
         p = safe_malloc<int>(42);
     }
@@ -258,7 +258,7 @@ void example(int cond) {
 **Good code:**
 ```c
 void example(int cond) {
-    int *_Owned p;
+    int *OWNED p;
     if (cond) {
         p = safe_malloc<int>(42);
     } else {
@@ -274,38 +274,38 @@ void example(int cond) {
 
 ## Assign Errors
 
-These errors occur when an `_Owned` value is assigned to in a way that would leak memory or produce an inconsistent ownership state.
+These errors occur when an `OWNED` value is assigned to in a way that would leak memory or produce an inconsistent ownership state.
 
 ---
 
-### BSC-E0106 Assign to _Owned value
+### BSC-E0106 Assign to OWNED value
 
 | | |
 |---|---|
 | **Diagnostic** | `err_ownership_assign_owned` |
 | **Flag** | `-Wassign-owned` |
-| **Message** | `assign to _Owned value: '%0'` |
+| **Message** | `assign to OWNED value: '%0'` |
 
 **Cause:**
-A new value was assigned to an `_Owned` pointer that already owns allocated memory. This would silently leak the previously owned memory because the old pointer value is overwritten without being freed first. BSC requires that the current ownership be released (via `free_owned` or a move) before a new value can be assigned.
+A new value was assigned to an `OWNED` pointer that already owns allocated memory. This would silently leak the previously owned memory because the old pointer value is overwritten without being freed first. BSC requires that the current ownership be released (via `free_owned` or a move) before a new value can be assigned.
 
 **Bad code:**
 ```c
 void example(void) {
-    int *_Owned p = safe_malloc<int>(1);
-    p = safe_malloc<int>(2);   // error: assign to _Owned value: `p`
+    int *OWNED p = safe_malloc<int>(1);
+    p = safe_malloc<int>(2);   // error: assign to OWNED value: `p`
 }
 ```
 
 **Fix strategies:**
 - Free the current value before assigning a new one.
 - Move the current value to another variable before reassignment.
-- Restructure the code to avoid reassigning `_Owned` pointers.
+- Restructure the code to avoid reassigning `OWNED` pointers.
 
 **Good code:**
 ```c
 void example(void) {
-    int *_Owned p = safe_malloc<int>(1);
+    int *OWNED p = safe_malloc<int>(1);
     free_owned<int>(p);        // release current ownership
     p = safe_malloc<int>(2);   // OK: p was freed first
     free_owned<int>(p);
@@ -325,20 +325,20 @@ void example(void) {
 | **Message** | `assign to partially moved value: '%0', %1 moved` |
 
 **Cause:**
-A whole-struct assignment was attempted on an `_Owned` struct where some fields have been moved out but others still hold ownership. Overwriting the entire struct would leak the memory owned by the fields that were not moved. The compiler requires that the struct be in a consistent state (either fully owned or fully moved/freed) before a whole-struct assignment.
+A whole-struct assignment was attempted on an `OWNED` struct where some fields have been moved out but others still hold ownership. Overwriting the entire struct would leak the memory owned by the fields that were not moved. The compiler requires that the struct be in a consistent state (either fully owned or fully moved/freed) before a whole-struct assignment.
 
 **Bad code:**
 ```c
-_Owned struct Pair {
-    int *_Owned first;
-    int *_Owned second;
+OWNED struct Pair {
+    int *OWNED first;
+    int *OWNED second;
 };
 
 void example(void) {
-    _Owned struct Pair pair;
+    OWNED struct Pair pair;
     pair.first = safe_malloc<int>(1);
     pair.second = safe_malloc<int>(2);
-    int *_Owned a = pair.first;   // pair.first moved
+    int *OWNED a = pair.first;   // pair.first moved
     pair = make_pair();           // error: assign to partially moved value: `pair`, first moved
 }
 ```
@@ -351,10 +351,10 @@ void example(void) {
 **Good code:**
 ```c
 void example(void) {
-    _Owned struct Pair pair;
+    OWNED struct Pair pair;
     pair.first = safe_malloc<int>(1);
     pair.second = safe_malloc<int>(2);
-    int *_Owned a = pair.first;
+    int *OWNED a = pair.first;
     free_owned<int>(pair.second);  // free remaining field
     pair = make_pair();            // OK: no owned fields remain
     // ... use pair ...
@@ -375,21 +375,21 @@ void example(void) {
 | **Message** | `assign to possibly partially moved value: '%0', %1 possibly moved` |
 
 **Cause:**
-A whole-struct assignment was attempted on an `_Owned` struct where some fields may or may not have been moved out depending on the control flow. The compiler cannot guarantee that the struct is in a consistent state at the assignment point, because some execution paths move a field while others do not. This ambiguity makes it impossible to determine whether the assignment would leak memory.
+A whole-struct assignment was attempted on an `OWNED` struct where some fields may or may not have been moved out depending on the control flow. The compiler cannot guarantee that the struct is in a consistent state at the assignment point, because some execution paths move a field while others do not. This ambiguity makes it impossible to determine whether the assignment would leak memory.
 
 **Bad code:**
 ```c
-_Owned struct Pair {
-    int *_Owned first;
-    int *_Owned second;
+OWNED struct Pair {
+    int *OWNED first;
+    int *OWNED second;
 };
 
 void example(int cond) {
-    _Owned struct Pair pair;
+    OWNED struct Pair pair;
     pair.first = safe_malloc<int>(1);
     pair.second = safe_malloc<int>(2);
     if (cond) {
-        int *_Owned a = pair.first;   // pair.first moved on this path
+        int *OWNED a = pair.first;   // pair.first moved on this path
         free_owned<int>(a);
     }
     pair = make_pair();   // error: assign to possibly partially moved value: `pair`, first possibly moved
@@ -404,7 +404,7 @@ void example(int cond) {
 **Good code:**
 ```c
 void example(int cond) {
-    _Owned struct Pair pair;
+    OWNED struct Pair pair;
     pair.first = safe_malloc<int>(1);
     pair.second = safe_malloc<int>(2);
     // Free both fields unconditionally
@@ -427,21 +427,21 @@ void example(int cond) {
 | **Message** | `assign to all moved value: '%0'` |
 
 **Cause:**
-A whole-struct assignment was attempted on an `_Owned` struct where all `_Owned` fields have been individually moved out. While this might seem safe (no memory would leak), BSC still flags this because the struct was drained field-by-field rather than moved as a whole unit. The compiler treats an all-moved struct as being in an invalid state that requires explicit reinitialization through field-by-field assignment rather than whole-struct assignment.
+A whole-struct assignment was attempted on an `OWNED` struct where all `OWNED` fields have been individually moved out. While this might seem safe (no memory would leak), BSC still flags this because the struct was drained field-by-field rather than moved as a whole unit. The compiler treats an all-moved struct as being in an invalid state that requires explicit reinitialization through field-by-field assignment rather than whole-struct assignment.
 
 **Bad code:**
 ```c
-_Owned struct Pair {
-    int *_Owned first;
-    int *_Owned second;
+OWNED struct Pair {
+    int *OWNED first;
+    int *OWNED second;
 };
 
 void example(void) {
-    _Owned struct Pair pair;
+    OWNED struct Pair pair;
     pair.first = safe_malloc<int>(1);
     pair.second = safe_malloc<int>(2);
-    int *_Owned a = pair.first;
-    int *_Owned b = pair.second;
+    int *OWNED a = pair.first;
+    int *OWNED b = pair.second;
     pair = make_pair();   // error: assign to all moved value: `pair`
 }
 ```
@@ -454,11 +454,11 @@ void example(void) {
 **Good code:**
 ```c
 void example(void) {
-    _Owned struct Pair pair;
+    OWNED struct Pair pair;
     pair.first = safe_malloc<int>(1);
     pair.second = safe_malloc<int>(2);
-    int *_Owned a = pair.first;
-    int *_Owned b = pair.second;
+    int *OWNED a = pair.first;
+    int *OWNED b = pair.second;
     // Reinitialize field by field
     pair.first = safe_malloc<int>(3);
     pair.second = safe_malloc<int>(4);
@@ -481,17 +481,17 @@ void example(void) {
 | **Message** | `assign to part of uninitialized value: '%0'` |
 
 **Cause:**
-An assignment was made to a field of an `_Owned` struct that has not been initialized at all. BSC requires that the struct variable itself be in a known state before individual fields can be assigned. Assigning to a single field of a completely uninitialized struct leaves other fields in an indeterminate state, which can lead to double-free or leak issues when the struct goes out of scope.
+An assignment was made to a field of an `OWNED` struct that has not been initialized at all. BSC requires that the struct variable itself be in a known state before individual fields can be assigned. Assigning to a single field of a completely uninitialized struct leaves other fields in an indeterminate state, which can lead to double-free or leak issues when the struct goes out of scope.
 
 **Bad code:**
 ```c
-_Owned struct Pair {
-    int *_Owned first;
-    int *_Owned second;
+OWNED struct Pair {
+    int *OWNED first;
+    int *OWNED second;
 };
 
 void example(void) {
-    _Owned struct Pair pair;
+    OWNED struct Pair pair;
     // pair is completely uninitialized
     pair.first = safe_malloc<int>(1);   // error: assign to part of uninitialized value: `pair`
 }
@@ -505,7 +505,7 @@ void example(void) {
 **Good code:**
 ```c
 void example(void) {
-    _Owned struct Pair pair = { .first = safe_malloc<int>(1), .second = safe_malloc<int>(2) };
+    OWNED struct Pair pair = { .first = safe_malloc<int>(1), .second = safe_malloc<int>(2) };
     // Now pair is fully initialized
     free_owned<int>(pair.first);
     free_owned<int>(pair.second);
@@ -516,27 +516,27 @@ void example(void) {
 
 ---
 
-### BSC-E0111 Assign to part of _Owned value
+### BSC-E0111 Assign to part of OWNED value
 
 | | |
 |---|---|
 | **Diagnostic** | `err_ownership_assign_field_owned` |
 | **Flag** | `-Wassign-owned` |
-| **Message** | `assign to part of _Owned value: '%0'` |
+| **Message** | `assign to part of OWNED value: '%0'` |
 
 **Cause:**
-An assignment was made to a field of an `_Owned` struct when that field already holds an owned value. Overwriting the field would leak the memory it currently owns. Just as with reassigning a top-level `_Owned` pointer, BSC requires the field's current value to be freed or moved before a new value can be assigned to it.
+An assignment was made to a field of an `OWNED` struct when that field already holds an owned value. Overwriting the field would leak the memory it currently owns. Just as with reassigning a top-level `OWNED` pointer, BSC requires the field's current value to be freed or moved before a new value can be assigned to it.
 
 **Bad code:**
 ```c
-_Owned struct Pair {
-    int *_Owned first;
-    int *_Owned second;
+OWNED struct Pair {
+    int *OWNED first;
+    int *OWNED second;
 };
 
 void example(void) {
-    _Owned struct Pair pair = { .first = safe_malloc<int>(1), .second = safe_malloc<int>(2) };
-    pair.first = safe_malloc<int>(3);   // error: assign to part of _Owned value: `pair`
+    OWNED struct Pair pair = { .first = safe_malloc<int>(1), .second = safe_malloc<int>(2) };
+    pair.first = safe_malloc<int>(3);   // error: assign to part of OWNED value: `pair`
 }
 ```
 
@@ -547,7 +547,7 @@ void example(void) {
 **Good code:**
 ```c
 void example(void) {
-    _Owned struct Pair pair = { .first = safe_malloc<int>(1), .second = safe_malloc<int>(2) };
+    OWNED struct Pair pair = { .first = safe_malloc<int>(1), .second = safe_malloc<int>(2) };
     free_owned<int>(pair.first);        // free the current value first
     pair.first = safe_malloc<int>(3);   // OK: field was freed
     free_owned<int>(pair.first);
@@ -568,17 +568,17 @@ void example(void) {
 | **Message** | `assign to part of moved value: '%0'` |
 
 **Cause:**
-An assignment was made to a field of an `_Owned` struct whose ownership has been moved as a whole. Once the entire struct has been moved to another variable or consumed by a function, the original variable is invalid. Assigning to a field of a moved struct is not permitted because the struct itself no longer exists as a valid entity in the current scope.
+An assignment was made to a field of an `OWNED` struct whose ownership has been moved as a whole. Once the entire struct has been moved to another variable or consumed by a function, the original variable is invalid. Assigning to a field of a moved struct is not permitted because the struct itself no longer exists as a valid entity in the current scope.
 
 **Bad code:**
 ```c
-_Owned struct Pair {
-    int *_Owned first;
-    int *_Owned second;
+OWNED struct Pair {
+    int *OWNED first;
+    int *OWNED second;
 };
 
 void example(void) {
-    _Owned struct Pair pair = { .first = safe_malloc<int>(1), .second = safe_malloc<int>(2) };
+    OWNED struct Pair pair = { .first = safe_malloc<int>(1), .second = safe_malloc<int>(2) };
     consume(pair);                       // pair is moved
     pair.first = safe_malloc<int>(3);    // error: assign to part of moved value: `pair`
 }
@@ -591,10 +591,10 @@ void example(void) {
 **Good code:**
 ```c
 void example(void) {
-    _Owned struct Pair pair = { .first = safe_malloc<int>(1), .second = safe_malloc<int>(2) };
+    OWNED struct Pair pair = { .first = safe_malloc<int>(1), .second = safe_malloc<int>(2) };
     consume(pair);    // pair is moved
     // Create a fresh struct instead
-    _Owned struct Pair pair2 = { .first = safe_malloc<int>(3), .second = safe_malloc<int>(4) };
+    OWNED struct Pair pair2 = { .first = safe_malloc<int>(3), .second = safe_malloc<int>(4) };
     consume(pair2);
 }
 ```
@@ -603,31 +603,31 @@ void example(void) {
 
 ---
 
-### BSC-E0113 Assign to subfield _Owned value
+### BSC-E0113 Assign to subfield OWNED value
 
 | | |
 |---|---|
 | **Diagnostic** | `err_ownership_assign_field_subfield_owned` |
 | **Flag** | `-Wassign-owned` |
-| **Message** | `assign to subfield _Owned value: '%0', %1 _Owned` |
+| **Message** | `assign to subfield OWNED value: '%0', %1 OWNED` |
 
 **Cause:**
-An assignment was attempted to a nested field (subfield) of an `_Owned` struct where the subfield or its parent still holds an owned value. This is the nested variant of BSC-E0111: when structs contain other structs with `_Owned` fields, the ownership tracking extends transitively. Overwriting a subfield that still owns memory would leak that memory.
+An assignment was attempted to a nested field (subfield) of an `OWNED` struct where the subfield or its parent still holds an owned value. This is the nested variant of BSC-E0111: when structs contain other structs with `OWNED` fields, the ownership tracking extends transitively. Overwriting a subfield that still owns memory would leak that memory.
 
 **Bad code:**
 ```c
-_Owned struct Inner {
-    int *_Owned data;
+OWNED struct Inner {
+    int *OWNED data;
 };
 
-_Owned struct Outer {
-    _Owned struct Inner inner;
-    int *_Owned other;
+OWNED struct Outer {
+    OWNED struct Inner inner;
+    int *OWNED other;
 };
 
 void example(void) {
-    _Owned struct Outer obj = { .inner = { .data = safe_malloc<int>(1) }, .other = safe_malloc<int>(2) };
-    obj.inner.data = safe_malloc<int>(3);   // error: assign to subfield _Owned value: `obj`, inner.data _Owned
+    OWNED struct Outer obj = { .inner = { .data = safe_malloc<int>(1) }, .other = safe_malloc<int>(2) };
+    obj.inner.data = safe_malloc<int>(3);   // error: assign to subfield OWNED value: `obj`, inner.data OWNED
 }
 ```
 
@@ -638,7 +638,7 @@ void example(void) {
 **Good code:**
 ```c
 void example(void) {
-    _Owned struct Outer obj = { .inner = { .data = safe_malloc<int>(1) }, .other = safe_malloc<int>(2) };
+    OWNED struct Outer obj = { .inner = { .data = safe_malloc<int>(1) }, .other = safe_malloc<int>(2) };
     free_owned<int>(obj.inner.data);         // free current subfield value
     obj.inner.data = safe_malloc<int>(3);    // OK: subfield was freed
     free_owned<int>(obj.inner.data);
@@ -652,7 +652,7 @@ void example(void) {
 
 ## Cast Errors
 
-These errors occur when `_Owned` pointers are cast to `void *_Owned` in an invalid ownership state.
+These errors occur when `OWNED` pointers are cast to `void *OWNED` in an invalid ownership state.
 
 ---
 
@@ -662,17 +662,17 @@ These errors occur when `_Owned` pointers are cast to `void *_Owned` in an inval
 |---|---|
 | **Diagnostic** | `err_ownership_cast_moved` |
 | **Flag** | `-Wcast-moved-owned` |
-| **Message** | `invalid cast to 'void * _Owned' of moved or uninitialized value: '%0'` |
+| **Message** | `invalid cast to 'void * OWNED' of moved or uninitialized value: '%0'` |
 
 **Cause:**
-A cast to `void *_Owned` was attempted on a variable whose ownership has already been moved or that was never initialized. Casting a moved or uninitialized pointer to `void *_Owned` would create a dangling owned pointer, because the underlying memory is either owned elsewhere or does not exist. This would lead to double-free or use-after-free bugs.
+A cast to `void *OWNED` was attempted on a variable whose ownership has already been moved or that was never initialized. Casting a moved or uninitialized pointer to `void *OWNED` would create a dangling owned pointer, because the underlying memory is either owned elsewhere or does not exist. This would lead to double-free or use-after-free bugs.
 
 **Bad code:**
 ```c
 void example(void) {
-    int *_Owned p = safe_malloc<int>(1);
-    int *_Owned q = p;                   // p is moved
-    void *_Owned v = (void *_Owned)p;    // error: invalid cast to `void * _Owned` of moved or uninitialized value: `p`
+    int *OWNED p = safe_malloc<int>(1);
+    int *OWNED q = p;                   // p is moved
+    void *OWNED v = (void *OWNED)p;    // error: invalid cast to `void * OWNED` of moved or uninitialized value: `p`
 }
 ```
 
@@ -684,8 +684,8 @@ void example(void) {
 **Good code:**
 ```c
 void example(void) {
-    int *_Owned p = safe_malloc<int>(1);
-    void *_Owned v = (void *_Owned)p;    // OK: p still owns memory
+    int *OWNED p = safe_malloc<int>(1);
+    void *OWNED v = (void *OWNED)p;    // OK: p still owns memory
     free_owned<void>(v);
 }
 ```
@@ -694,22 +694,22 @@ void example(void) {
 
 ---
 
-### BSC-E0115 Invalid cast of _Owned value
+### BSC-E0115 Invalid cast of OWNED value
 
 | | |
 |---|---|
 | **Diagnostic** | `err_ownership_cast_owned` |
 | **Flag** | `-Wcast-owned` |
-| **Message** | `invalid cast to 'void * _Owned' of _Owned value: '%0'` |
+| **Message** | `invalid cast to 'void * OWNED' of OWNED value: '%0'` |
 
 **Cause:**
-A cast to `void *_Owned` was attempted on a variable that currently owns memory. This cast would create a second `_Owned` reference to the same memory, violating the single-ownership invariant. The original variable would still appear to own the memory, leading to potential double-free when both the original and the cast result are freed.
+A cast to `void *OWNED` was attempted on a variable that currently owns memory. This cast would create a second `OWNED` reference to the same memory, violating the single-ownership invariant. The original variable would still appear to own the memory, leading to potential double-free when both the original and the cast result are freed.
 
 **Bad code:**
 ```c
 void example(void) {
-    int *_Owned p = safe_malloc<int>(42);
-    void *_Owned v = (void *_Owned)p;    // error: invalid cast to `void * _Owned` of _Owned value: `p`
+    int *OWNED p = safe_malloc<int>(42);
+    void *OWNED v = (void *OWNED)p;    // error: invalid cast to `void * OWNED` of OWNED value: `p`
     free_owned<int>(p);
     free_owned<void>(v);                 // would be double-free
 }
@@ -723,8 +723,8 @@ void example(void) {
 **Good code:**
 ```c
 void example(void) {
-    int *_Owned p = safe_malloc<int>(42);
-    void *_Owned v = (void *_Owned)p;    // ownership transfers through the cast
+    int *OWNED p = safe_malloc<int>(42);
+    void *OWNED v = (void *OWNED)p;    // ownership transfers through the cast
     // Do not use p after this point
     free_owned<void>(v);
 }
@@ -740,16 +740,16 @@ void example(void) {
 |---|---|
 | **Diagnostic** | `err_ownership_cast_uninit` |
 | **Flag** | `-Wcast-owned` |
-| **Message** | `invalid cast to 'void * _Owned' of uninit value: '%0'` |
+| **Message** | `invalid cast to 'void * OWNED' of uninit value: '%0'` |
 
 **Cause:**
-A cast to `void *_Owned` was attempted on a variable that has never been initialized. The pointer contains an indeterminate value, and casting it to `void *_Owned` would create an owned pointer pointing to arbitrary memory. Any subsequent operation on this pointer (dereference, free) would cause undefined behavior.
+A cast to `void *OWNED` was attempted on a variable that has never been initialized. The pointer contains an indeterminate value, and casting it to `void *OWNED` would create an owned pointer pointing to arbitrary memory. Any subsequent operation on this pointer (dereference, free) would cause undefined behavior.
 
 **Bad code:**
 ```c
 void example(void) {
-    int *_Owned p;
-    void *_Owned v = (void *_Owned)p;    // error: invalid cast to `void * _Owned` of uninit value: `p`
+    int *OWNED p;
+    void *OWNED v = (void *OWNED)p;    // error: invalid cast to `void * OWNED` of uninit value: `p`
 }
 ```
 
@@ -760,8 +760,8 @@ void example(void) {
 **Good code:**
 ```c
 void example(void) {
-    int *_Owned p = safe_malloc<int>(42);
-    void *_Owned v = (void *_Owned)p;    // OK: p is initialized
+    int *OWNED p = safe_malloc<int>(42);
+    void *OWNED v = (void *OWNED)p;    // OK: p is initialized
     free_owned<void>(v);
 }
 ```
@@ -776,38 +776,38 @@ void example(void) {
 |---|---|
 | **Diagnostic** | `err_ownership_cast_subfield_owned` |
 | **Flag** | `-Wcast-owned` |
-| **Message** | `invalid cast to 'void * _Owned' of not all moved value: '%0', %1 _Owned` |
+| **Message** | `invalid cast to 'void * OWNED' of not all moved value: '%0', %1 OWNED` |
 
 **Cause:**
-A cast to `void *_Owned` was attempted on an `_Owned` struct pointer where some fields have been moved but others still hold ownership. Casting the struct pointer to `void *_Owned` in this inconsistent state is not permitted because it is unclear whether the cast should transfer ownership of the remaining fields. The struct must be in a fully owned or fully moved state for a safe cast.
+A cast to `void *OWNED` was attempted on an `OWNED` struct pointer where some fields have been moved but others still hold ownership. Casting the struct pointer to `void *OWNED` in this inconsistent state is not permitted because it is unclear whether the cast should transfer ownership of the remaining fields. The struct must be in a fully owned or fully moved state for a safe cast.
 
 **Bad code:**
 ```c
-_Owned struct Pair {
-    int *_Owned first;
-    int *_Owned second;
+OWNED struct Pair {
+    int *OWNED first;
+    int *OWNED second;
 };
 
 void example(void) {
-    _Owned struct Pair *_Owned pp = safe_malloc<_Owned struct Pair>((struct Pair){0});
-    int *_Owned a = pp->first;                  // first is moved
-    void *_Owned v = (void *_Owned)pp;          // error: invalid cast to `void * _Owned` of not all moved value: `pp`, second _Owned
+    OWNED struct Pair *OWNED pp = safe_malloc<OWNED struct Pair>((struct Pair){0});
+    int *OWNED a = pp->first;                  // first is moved
+    void *OWNED v = (void *OWNED)pp;          // error: invalid cast to `void * OWNED` of not all moved value: `pp`, second OWNED
 }
 ```
 
 **Fix strategies:**
 - Free or move all remaining owned fields before casting.
 - Restore moved fields so the struct is fully owned before casting.
-- Avoid partial moves before casting to `void *_Owned`.
+- Avoid partial moves before casting to `void *OWNED`.
 
 **Good code:**
 ```c
 void example(void) {
-    _Owned struct Pair *_Owned pp = safe_malloc<_Owned struct Pair>((struct Pair){0});
+    OWNED struct Pair *OWNED pp = safe_malloc<OWNED struct Pair>((struct Pair){0});
     pp->first = safe_malloc<int>(1);
     pp->second = safe_malloc<int>(2);
     // Cast while fully owned
-    void *_Owned v = (void *_Owned)pp;
+    void *OWNED v = (void *OWNED)pp;
     free_owned<void>(v);
 }
 ```
@@ -818,7 +818,7 @@ void example(void) {
 
 ## Memory Leak Errors
 
-These errors occur when `_Owned` memory is not properly freed before going out of scope.
+These errors occur when `OWNED` memory is not properly freed before going out of scope.
 
 ---
 
@@ -831,12 +831,12 @@ These errors occur when `_Owned` memory is not properly freed before going out o
 | **Message** | `memory leak of value: '%0'` |
 
 **Cause:**
-An `_Owned` pointer variable goes out of scope while still owning heap memory. BSC requires that all `_Owned` pointers be either freed or moved before the end of their scope. If the pointer is not explicitly handled, the allocated memory is leaked. This is one of the most fundamental ownership errors and directly corresponds to a memory leak bug.
+An `OWNED` pointer variable goes out of scope while still owning heap memory. BSC requires that all `OWNED` pointers be either freed or moved before the end of their scope. If the pointer is not explicitly handled, the allocated memory is leaked. This is one of the most fundamental ownership errors and directly corresponds to a memory leak bug.
 
 **Bad code:**
 ```c
 void example(void) {
-    int *_Owned p = safe_malloc<int>(42);
+    int *OWNED p = safe_malloc<int>(42);
     // p goes out of scope without being freed or moved
 }   // error: memory leak of value: `p`
 ```
@@ -849,7 +849,7 @@ void example(void) {
 **Good code:**
 ```c
 void example(void) {
-    int *_Owned p = safe_malloc<int>(42);
+    int *OWNED p = safe_malloc<int>(42);
     free_owned<int>(p);   // OK: ownership released
 }
 ```
@@ -867,31 +867,31 @@ void example(void) {
 | **Message** | `field memory leak of value: '%0', %1 leak` |
 
 **Cause:**
-An `_Owned` struct goes out of scope while one or more of its `_Owned` fields still own heap memory. Even if the struct itself was handled (e.g., some fields were moved), the remaining fields still hold allocations that are not freed. Each `_Owned` field in a struct must be individually freed or moved before the struct goes out of scope.
+An `OWNED` struct goes out of scope while one or more of its `OWNED` fields still own heap memory. Even if the struct itself was handled (e.g., some fields were moved), the remaining fields still hold allocations that are not freed. Each `OWNED` field in a struct must be individually freed or moved before the struct goes out of scope.
 
 **Bad code:**
 ```c
-_Owned struct Pair {
-    int *_Owned first;
-    int *_Owned second;
+OWNED struct Pair {
+    int *OWNED first;
+    int *OWNED second;
 };
 
 void example(void) {
-    _Owned struct Pair pair = { .first = safe_malloc<int>(1), .second = safe_malloc<int>(2) };
+    OWNED struct Pair pair = { .first = safe_malloc<int>(1), .second = safe_malloc<int>(2) };
     free_owned<int>(pair.first);
     // pair.second is not freed
 }   // error: field memory leak of value: `pair`, second leak
 ```
 
 **Fix strategies:**
-- Free all `_Owned` fields before the struct goes out of scope.
+- Free all `OWNED` fields before the struct goes out of scope.
 - Move the entire struct to a consuming function that handles all fields.
 - Use the struct's destructor if one is defined.
 
 **Good code:**
 ```c
 void example(void) {
-    _Owned struct Pair pair = { .first = safe_malloc<int>(1), .second = safe_malloc<int>(2) };
+    OWNED struct Pair pair = { .first = safe_malloc<int>(1), .second = safe_malloc<int>(2) };
     free_owned<int>(pair.first);
     free_owned<int>(pair.second);   // free all fields
 }
@@ -901,30 +901,30 @@ void example(void) {
 
 ---
 
-### BSC-E0120 Partially moved _Owned struct at scope end
+### BSC-E0120 Partially moved OWNED struct at scope end
 
 | | |
 |---|---|
 | **Diagnostic** | `err_ownership_owned_struct_patially_moved` |
 | **Flag** | `-Wpartially-moved-struct` |
-| **Message** | `partially moved _Owned struct:'%0' at scope end, %1 moved` |
+| **Message** | `partially moved OWNED struct:'%0' at scope end, %1 moved` |
 
 **Cause:**
-An `_Owned` struct reached the end of its scope in a partially moved state: some fields had their ownership transferred while others were not freed or moved. This is related to but distinct from BSC-E0119. The compiler specifically flags that the struct is in an inconsistent state at scope end, meaning neither a full free nor a full move was performed. The unmoved fields leak and the struct is left in an invalid intermediate state.
+An `OWNED` struct reached the end of its scope in a partially moved state: some fields had their ownership transferred while others were not freed or moved. This is related to but distinct from BSC-E0119. The compiler specifically flags that the struct is in an inconsistent state at scope end, meaning neither a full free nor a full move was performed. The unmoved fields leak and the struct is left in an invalid intermediate state.
 
 **Bad code:**
 ```c
-_Owned struct Pair {
-    int *_Owned first;
-    int *_Owned second;
+OWNED struct Pair {
+    int *OWNED first;
+    int *OWNED second;
 };
 
 void example(void) {
-    _Owned struct Pair pair = { .first = safe_malloc<int>(1), .second = safe_malloc<int>(2) };
-    int *_Owned a = pair.first;   // first is moved out
+    OWNED struct Pair pair = { .first = safe_malloc<int>(1), .second = safe_malloc<int>(2) };
+    int *OWNED a = pair.first;   // first is moved out
     free_owned<int>(a);
     // pair.second still owned, pair.first moved
-}   // error: partially moved _Owned struct:`pair` at scope end, first moved
+}   // error: partially moved OWNED struct:`pair` at scope end, first moved
 ```
 
 **Fix strategies:**
@@ -935,8 +935,8 @@ void example(void) {
 **Good code:**
 ```c
 void example(void) {
-    _Owned struct Pair pair = { .first = safe_malloc<int>(1), .second = safe_malloc<int>(2) };
-    int *_Owned a = pair.first;
+    OWNED struct Pair pair = { .first = safe_malloc<int>(1), .second = safe_malloc<int>(2) };
+    int *OWNED a = pair.first;
     free_owned<int>(a);
     free_owned<int>(pair.second);   // free the remaining field too
 }
@@ -946,44 +946,44 @@ void example(void) {
 
 ---
 
-### BSC-E0121 Destructor for _Owned struct incorrect
+### BSC-E0121 Destructor for OWNED struct incorrect
 
 | | |
 |---|---|
 | **Diagnostic** | `err_ownership_owned_struct_not_properly_freed` |
 | **Flag** | `-Wdestruct-owned-struct` |
-| **Message** | `destructor for'%0' incorrect, %1 of _Owned type and needs to be handled manually` |
+| **Message** | `destructor for'%0' incorrect, %1 of OWNED type and needs to be handled manually` |
 
 **Cause:**
-The destructor defined for an `_Owned` struct does not properly handle all of the struct's `_Owned` fields. BSC verifies that destructors free or move every `_Owned` field in the struct. If any `_Owned` field is not explicitly handled within the destructor body, the compiler reports this error because those fields would leak when the destructor is called.
+The destructor defined for an `OWNED` struct does not properly handle all of the struct's `OWNED` fields. BSC verifies that destructors free or move every `OWNED` field in the struct. If any `OWNED` field is not explicitly handled within the destructor body, the compiler reports this error because those fields would leak when the destructor is called.
 
 **Bad code:**
 ```c
-_Owned struct Pair {
-    int *_Owned first;
-    int *_Owned second;
+OWNED struct Pair {
+    int *OWNED first;
+    int *OWNED second;
 
     void ~Pair(Pair this) {
         free_owned<int>(this.first);
         // forgot to free this.second
     }
 };
-// error: destructor for`Pair` incorrect, second of _Owned type and needs to be handled manually
+// error: destructor for`Pair` incorrect, second of OWNED type and needs to be handled manually
 ```
 
 **Fix strategies:**
-- Ensure the destructor frees or moves every `_Owned` field.
-- Review the struct definition for any newly added `_Owned` fields that the destructor does not handle.
+- Ensure the destructor frees or moves every `OWNED` field.
+- Review the struct definition for any newly added `OWNED` fields that the destructor does not handle.
 
 **Good code:**
 ```c
-_Owned struct Pair {
-    int *_Owned first;
-    int *_Owned second;
+OWNED struct Pair {
+    int *OWNED first;
+    int *OWNED second;
 
     void ~Pair(Pair this) {
         free_owned<int>(this.first);
-        free_owned<int>(this.second);   // handle all _Owned fields
+        free_owned<int>(this.second);   // handle all OWNED fields
     }
 };
 ```
@@ -994,35 +994,35 @@ _Owned struct Pair {
 
 ## Type Qualification Errors
 
-These errors occur when the `_Owned` qualifier is applied incorrectly or when incompatible `_Owned` types are mixed.
+These errors occur when the `OWNED` qualifier is applied incorrectly or when incompatible `OWNED` types are mixed.
 
 ---
 
-### BSC-E0122 Declaration cannot be qualified by _Owned
+### BSC-E0122 Declaration cannot be qualified by OWNED
 
 | | |
 |---|---|
 | **Diagnostic** | `err_owned_decl` |
 | **Flag** | (hard error, no flag) |
-| **Message** | `%0 cannot be qualified by '_Owned'` |
+| **Message** | `%0 cannot be qualified by 'OWNED'` |
 
 **Cause:**
-The `_Owned` qualifier was applied to a declaration that does not support ownership semantics. Not all declarations can be qualified with `_Owned`. For example, function declarations, typedef names, or certain storage classes may not be compatible with ownership tracking. The `_Owned` qualifier is only meaningful on pointer types that represent heap-allocated memory.
+The `OWNED` qualifier was applied to a declaration that does not support ownership semantics. Not all declarations can be qualified with `OWNED`. For example, function declarations, typedef names, or certain storage classes may not be compatible with ownership tracking. The `OWNED` qualifier is only meaningful on pointer types that represent heap-allocated memory.
 
 **Bad code:**
 ```c
-_Owned int x = 42;           // error: x cannot be qualified by '_Owned'
-_Owned void func(void);      // error: func cannot be qualified by '_Owned'
+OWNED int x = 42;           // error: x cannot be qualified by 'OWNED'
+OWNED void func(void);      // error: func cannot be qualified by 'OWNED'
 ```
 
 **Fix strategies:**
-- Apply `_Owned` only to pointer types that represent owned heap memory.
-- Remove the `_Owned` qualifier from non-pointer declarations.
+- Apply `OWNED` only to pointer types that represent owned heap memory.
+- Remove the `OWNED` qualifier from non-pointer declarations.
 
 **Good code:**
 ```c
 int x = 42;
-int *_Owned p = safe_malloc<int>(42);   // OK: _Owned on a pointer type
+int *OWNED p = safe_malloc<int>(42);   // OK: OWNED on a pointer type
 free_owned<int>(p);
 ```
 
@@ -1030,7 +1030,7 @@ free_owned<int>(p);
 
 ---
 
-### BSC-E0123 Indirect _Owned type check
+### BSC-E0123 Indirect OWNED type check
 
 | | |
 |---|---|
@@ -1039,30 +1039,30 @@ free_owned<int>(p);
 | **Message** | (multi-select) `type of %2 cannot qualified by '%1'` / `type of %2 cannot qualified by '%1', %3 contains '%1' type` / `type of %2 cannot qualified by '%1'(even indirectly), %3 contains '%1' type` |
 
 **Cause:**
-The compiler detected that a type is being qualified with `_Owned` (or contains `_Owned` indirectly through nested types) in a context where this is not allowed. BSC performs deep type inspection and tracks `_Owned` qualifiers through nested structs, typedefs, and pointer chains. If an `_Owned` type appears at a nesting level where ownership cannot be properly tracked, this error is emitted. The three message variants correspond to: direct qualification error, direct containment of `_Owned`, and indirect (transitive) containment of `_Owned`.
+The compiler detected that a type is being qualified with `OWNED` (or contains `OWNED` indirectly through nested types) in a context where this is not allowed. BSC performs deep type inspection and tracks `OWNED` qualifiers through nested structs, typedefs, and pointer chains. If an `OWNED` type appears at a nesting level where ownership cannot be properly tracked, this error is emitted. The three message variants correspond to: direct qualification error, direct containment of `OWNED`, and indirect (transitive) containment of `OWNED`.
 
 **Bad code:**
 ```c
-// Suppose Container has an _Owned field
+// Suppose Container has an OWNED field
 struct Container {
-    int *_Owned data;
+    int *OWNED data;
 };
 
-void func(struct Container c);   // error: type of c cannot qualified by '_Owned', data contains '_Owned' type
+void func(struct Container c);   // error: type of c cannot qualified by 'OWNED', data contains 'OWNED' type
 ```
 
 **Fix strategies:**
-- Use pointer-to-struct parameters when the struct contains `_Owned` fields, so ownership can be properly tracked.
-- Remove `_Owned` fields from the struct if ownership tracking is not needed.
-- Restructure the type hierarchy to avoid indirect `_Owned` containment where it is not supported.
+- Use pointer-to-struct parameters when the struct contains `OWNED` fields, so ownership can be properly tracked.
+- Remove `OWNED` fields from the struct if ownership tracking is not needed.
+- Restructure the type hierarchy to avoid indirect `OWNED` containment where it is not supported.
 
 **Good code:**
 ```c
 struct Container {
-    int *_Owned data;
+    int *OWNED data;
 };
 
-void func(struct Container *_Owned c) {   // OK: pass by owned pointer
+void func(struct Container *OWNED c) {   // OK: pass by owned pointer
     free_owned<int>(c->data);
     free_owned<struct Container>(c);
 }
@@ -1072,7 +1072,7 @@ void func(struct Container *_Owned c) {   // OK: pass by owned pointer
 
 ---
 
-### BSC-E0124 Incompatible _Owned function pointer cast
+### BSC-E0124 Incompatible OWNED function pointer cast
 
 | | |
 |---|---|
@@ -1081,30 +1081,30 @@ void func(struct Container *_Owned c) {   // OK: pass by owned pointer
 | **Message** | `cannot cast %0 to %1` |
 
 **Cause:**
-A function pointer cast was attempted between two function pointer types that have incompatible `_Owned` qualifiers in their parameter or return types. Function pointer casts that change ownership semantics are dangerous because the caller and callee would disagree about who owns the memory. For example, casting a function that takes a non-owned pointer to one that takes an `_Owned` pointer could lead to double-free or leak.
+A function pointer cast was attempted between two function pointer types that have incompatible `OWNED` qualifiers in their parameter or return types. Function pointer casts that change ownership semantics are dangerous because the caller and callee would disagree about who owns the memory. For example, casting a function that takes a non-owned pointer to one that takes an `OWNED` pointer could lead to double-free or leak.
 
 **Bad code:**
 ```c
-typedef void (*FreeFunc)(int *_Owned);
+typedef void (*FreeFunc)(int *OWNED);
 typedef void (*PlainFunc)(int *);
 
 void my_func(int *p) { /* ... */ }
 
 void example(void) {
-    FreeFunc f = (FreeFunc)my_func;   // error: cannot cast void (*)(int *) to void (*)(int *_Owned)
+    FreeFunc f = (FreeFunc)my_func;   // error: cannot cast void (*)(int *) to void (*)(int *OWNED)
 }
 ```
 
 **Fix strategies:**
-- Ensure both function pointer types have matching `_Owned` qualifiers.
+- Ensure both function pointer types have matching `OWNED` qualifiers.
 - Change the source function's signature to match the target function pointer type.
 - Use a wrapper function with the correct signature.
 
 **Good code:**
 ```c
-typedef void (*FreeFunc)(int *_Owned);
+typedef void (*FreeFunc)(int *OWNED);
 
-void my_func(int *_Owned p) {
+void my_func(int *OWNED p) {
     free_owned<int>(p);
 }
 
@@ -1117,34 +1117,34 @@ void example(void) {
 
 ---
 
-### BSC-E0125 Incompatible _Owned types cast
+### BSC-E0125 Incompatible OWNED types cast
 
 | | |
 |---|---|
 | **Diagnostic** | `err_owned_qualcheck_incompatible` |
 | **Flag** | (hard error, no flag) |
-| **Message** | `incompatible _Owned types, cannot cast %0 to %1` |
+| **Message** | `incompatible OWNED types, cannot cast %0 to %1` |
 
 **Cause:**
-A cast was attempted between two pointer types with incompatible `_Owned` qualifications. BSC enforces that casts preserve ownership semantics: you cannot cast a non-owned pointer to an `_Owned` pointer (which would fabricate ownership) or cast an `_Owned` pointer to a non-owned pointer (which would silently discard ownership and leak memory). Only compatible ownership-preserving casts are allowed.
+A cast was attempted between two pointer types with incompatible `OWNED` qualifications. BSC enforces that casts preserve ownership semantics: you cannot cast a non-owned pointer to an `OWNED` pointer (which would fabricate ownership) or cast an `OWNED` pointer to a non-owned pointer (which would silently discard ownership and leak memory). Only compatible ownership-preserving casts are allowed.
 
 **Bad code:**
 ```c
 void example(void) {
     int *p = (int *)malloc(sizeof(int));
-    int *_Owned q = (int *_Owned)p;   // error: incompatible _Owned types, cannot cast int * to int *_Owned
+    int *OWNED q = (int *OWNED)p;   // error: incompatible OWNED types, cannot cast int * to int *OWNED
 }
 ```
 
 **Fix strategies:**
-- Use `safe_malloc` instead of `malloc` to produce `_Owned` pointers directly.
-- Ensure both sides of the cast have matching `_Owned` qualifications.
+- Use `safe_malloc` instead of `malloc` to produce `OWNED` pointers directly.
+- Ensure both sides of the cast have matching `OWNED` qualifications.
 - If interfacing with non-BSC code, use the appropriate BSC wrapper functions.
 
 **Good code:**
 ```c
 void example(void) {
-    int *_Owned p = safe_malloc<int>(0);   // OK: safe_malloc returns _Owned
+    int *OWNED p = safe_malloc<int>(0);   // OK: safe_malloc returns OWNED
     free_owned<int>(p);
 }
 ```
@@ -1159,21 +1159,21 @@ void example(void) {
 |---|---|
 | **Diagnostic** | `err_owned_temporary_memLeak` |
 | **Flag** | (hard error, no flag) |
-| **Message** | `memory leak because temporary variable '%0' is _Owned or indirect _Owned type, please fix it` |
+| **Message** | `memory leak because temporary variable '%0' is OWNED or indirect OWNED type, please fix it` |
 
 **Cause:**
-A temporary (unnamed or short-lived) variable of `_Owned` type or a type that indirectly contains `_Owned` fields was created but its result was not captured. Since temporary values are destroyed at the end of the full expression, any `_Owned` memory they hold would be leaked. BSC detects this pattern and requires that the result of expressions producing `_Owned` types be stored in a named variable so the ownership can be properly managed.
+A temporary (unnamed or short-lived) variable of `OWNED` type or a type that indirectly contains `OWNED` fields was created but its result was not captured. Since temporary values are destroyed at the end of the full expression, any `OWNED` memory they hold would be leaked. BSC detects this pattern and requires that the result of expressions producing `OWNED` types be stored in a named variable so the ownership can be properly managed.
 
 **Bad code:**
 ```c
-_Owned struct Data {
-    int *_Owned value;
+OWNED struct Data {
+    int *OWNED value;
 };
 
-_Owned struct Data make_data(void);
+OWNED struct Data make_data(void);
 
 void example(void) {
-    make_data();   // error: memory leak because temporary variable 'make_data()' is _Owned or indirect _Owned type, please fix it
+    make_data();   // error: memory leak because temporary variable 'make_data()' is OWNED or indirect OWNED type, please fix it
 }
 ```
 
@@ -1184,7 +1184,7 @@ void example(void) {
 **Good code:**
 ```c
 void example(void) {
-    _Owned struct Data d = make_data();   // capture the result
+    OWNED struct Data d = make_data();   // capture the result
     free_owned<int>(d.value);             // properly free
 }
 ```
@@ -1193,7 +1193,7 @@ void example(void) {
 
 ---
 
-### BSC-E0127 Non-pointer type qualified by _Owned
+### BSC-E0127 Non-pointer type qualified by OWNED
 
 | | |
 |---|---|
@@ -1202,25 +1202,25 @@ void example(void) {
 | **Message** | `type of %1 cannot be qualified by '%0'` |
 
 **Cause:**
-The `_Owned` qualifier was applied to a non-pointer type. The `_Owned` qualifier is only meaningful on pointer types because it indicates that the pointer is responsible for the lifetime of the heap memory it points to. Applying `_Owned` to an integer, float, struct (non-pointer), or other non-pointer type has no meaningful ownership semantics and is rejected by the compiler.
+The `OWNED` qualifier was applied to a non-pointer type. The `OWNED` qualifier is only meaningful on pointer types because it indicates that the pointer is responsible for the lifetime of the heap memory it points to. Applying `OWNED` to an integer, float, struct (non-pointer), or other non-pointer type has no meaningful ownership semantics and is rejected by the compiler.
 
 **Bad code:**
 ```c
 void example(void) {
-    int _Owned x = 42;       // error: type of x cannot be qualified by '_Owned'
-    float _Owned f = 3.14;   // error: type of f cannot be qualified by '_Owned'
+    int OWNED x = 42;       // error: type of x cannot be qualified by 'OWNED'
+    float OWNED f = 3.14;   // error: type of f cannot be qualified by 'OWNED'
 }
 ```
 
 **Fix strategies:**
-- Remove the `_Owned` qualifier from non-pointer types.
-- If you intend to track ownership, use a pointer type (e.g., `int *_Owned` instead of `int _Owned`).
+- Remove the `OWNED` qualifier from non-pointer types.
+- If you intend to track ownership, use a pointer type (e.g., `int *OWNED` instead of `int OWNED`).
 
 **Good code:**
 ```c
 void example(void) {
     int x = 42;
-    int *_Owned p = safe_malloc<int>(42);   // OK: _Owned on pointer type
+    int *OWNED p = safe_malloc<int>(42);   // OK: OWNED on pointer type
     free_owned<int>(p);
 }
 ```
@@ -1229,34 +1229,34 @@ void example(void) {
 
 ---
 
-### BSC-E0128 _Owned and _Borrow conflict
+### BSC-E0128 OWNED and BORROW conflict
 
 | | |
 |---|---|
 | **Diagnostic** | `err_owned_and_borrow_conflict` |
 | **Flag** | (hard error, no flag) |
-| **Message** | `cannot combine '_Owned' and '_Borrow' qualifiers on the same type` |
+| **Message** | `cannot combine 'OWNED' and 'BORROW' qualifiers on the same type` |
 
 **Cause:**
-Both `_Owned` and `_Borrow` qualifiers were applied to the same type. These qualifiers are mutually exclusive: `_Owned` means the pointer owns its memory and is responsible for freeing it, while `_Borrow` means the pointer is a temporary, non-owning reference to memory owned elsewhere. A pointer cannot simultaneously own and not own the memory it points to.
+Both `OWNED` and `BORROW` qualifiers were applied to the same type. These qualifiers are mutually exclusive: `OWNED` means the pointer owns its memory and is responsible for freeing it, while `BORROW` means the pointer is a temporary, non-owning reference to memory owned elsewhere. A pointer cannot simultaneously own and not own the memory it points to.
 
 **Bad code:**
 ```c
 void example(void) {
-    int *_Owned _Borrow p;   // error: cannot combine '_Owned' and '_Borrow' qualifiers on the same type
+    int *OWNED BORROW p;   // error: cannot combine 'OWNED' and 'BORROW' qualifiers on the same type
 }
 ```
 
 **Fix strategies:**
-- Choose either `_Owned` or `_Borrow` based on the intended ownership semantics.
-- Use `_Owned` if the pointer should own and free the memory.
-- Use `_Borrow` if the pointer is a temporary reference to memory owned by another variable.
+- Choose either `OWNED` or `BORROW` based on the intended ownership semantics.
+- Use `OWNED` if the pointer should own and free the memory.
+- Use `BORROW` if the pointer is a temporary reference to memory owned by another variable.
 
 **Good code:**
 ```c
 void example(void) {
-    int *_Owned p = safe_malloc<int>(42);
-    int *_Borrow b = &*p;   // borrow from p
+    int *OWNED p = safe_malloc<int>(42);
+    int *BORROW b = &*p;   // borrow from p
     // Use b for temporary access
     free_owned<int>(p);      // p owns the memory
 }
@@ -1266,13 +1266,13 @@ void example(void) {
 
 ---
 
-## Operator Errors on _Owned Types
+## Operator Errors on OWNED Types
 
-These errors occur when arithmetic or subscript operators are applied to `_Owned` pointer types, which is not permitted because such operations would produce pointers that do not correspond to a valid allocation boundary.
+These errors occur when arithmetic or subscript operators are applied to `OWNED` pointer types, which is not permitted because such operations would produce pointers that do not correspond to a valid allocation boundary.
 
 ---
 
-### BSC-E0129 Invalid binary expression on _Owned types
+### BSC-E0129 Invalid binary expression on OWNED types
 
 | | |
 |---|---|
@@ -1281,14 +1281,14 @@ These errors occur when arithmetic or subscript operators are applied to `_Owned
 | **Message** | `invalid operands to binary expression (%0 and %1)` |
 
 **Cause:**
-A binary operator (such as `+`, `-`, `<`, `>`, `==`) was applied to one or more `_Owned` pointer operands. BSC does not allow arithmetic or comparison operations on `_Owned` pointers because these operations could produce interior pointers that do not represent the start of an allocation. Freeing such an interior pointer would cause undefined behavior. Comparison is also restricted to prevent reliance on pointer identity for owned values.
+A binary operator (such as `+`, `-`, `<`, `>`, `==`) was applied to one or more `OWNED` pointer operands. BSC does not allow arithmetic or comparison operations on `OWNED` pointers because these operations could produce interior pointers that do not represent the start of an allocation. Freeing such an interior pointer would cause undefined behavior. Comparison is also restricted to prevent reliance on pointer identity for owned values.
 
 **Bad code:**
 ```c
 void example(void) {
-    int *_Owned p = safe_malloc<int>(42);
-    int *_Owned q = safe_malloc<int>(43);
-    if (p == q) { /* ... */ }   // error: invalid operands to binary expression (int *_Owned and int *_Owned)
+    int *OWNED p = safe_malloc<int>(42);
+    int *OWNED q = safe_malloc<int>(43);
+    if (p == q) { /* ... */ }   // error: invalid operands to binary expression (int *OWNED and int *OWNED)
     free_owned<int>(p);
     free_owned<int>(q);
 }
@@ -1302,8 +1302,8 @@ void example(void) {
 **Good code:**
 ```c
 void example(void) {
-    int *_Owned p = safe_malloc<int>(42);
-    int *_Owned q = safe_malloc<int>(43);
+    int *OWNED p = safe_malloc<int>(42);
+    int *OWNED q = safe_malloc<int>(43);
     if (*p == *q) { /* ... */ }   // OK: compare values, not pointers
     free_owned<int>(p);
     free_owned<int>(q);
@@ -1314,7 +1314,7 @@ void example(void) {
 
 ---
 
-### BSC-E0130 Invalid unary expression on _Owned types
+### BSC-E0130 Invalid unary expression on OWNED types
 
 | | |
 |---|---|
@@ -1323,13 +1323,13 @@ void example(void) {
 | **Message** | `invalid operands to unary expression (%0)` |
 
 **Cause:**
-A unary operator (such as `++`, `--`, or unary `-`) was applied to an `_Owned` pointer. Incrementing or decrementing an `_Owned` pointer would change it to point to an interior location within (or outside) the allocation, making it impossible to correctly free the memory. BSC prohibits any unary operation that would alter the value of an `_Owned` pointer away from the original allocation address.
+A unary operator (such as `++`, `--`, or unary `-`) was applied to an `OWNED` pointer. Incrementing or decrementing an `OWNED` pointer would change it to point to an interior location within (or outside) the allocation, making it impossible to correctly free the memory. BSC prohibits any unary operation that would alter the value of an `OWNED` pointer away from the original allocation address.
 
 **Bad code:**
 ```c
 void example(void) {
-    int *_Owned p = safe_malloc<int>(42);
-    p++;                  // error: invalid operands to unary expression (int *_Owned)
+    int *OWNED p = safe_malloc<int>(42);
+    p++;                  // error: invalid operands to unary expression (int *OWNED)
     free_owned<int>(p);   // would free wrong address
 }
 ```
@@ -1342,8 +1342,8 @@ void example(void) {
 **Good code:**
 ```c
 void example(void) {
-    int *_Owned p = safe_malloc<int>(42);
-    int *_Borrow b = &*p;
+    int *OWNED p = safe_malloc<int>(42);
+    int *BORROW b = &*p;
     b++;                   // OK: arithmetic on borrow
     free_owned<int>(p);    // p still points to allocation start
 }
@@ -1353,34 +1353,34 @@ void example(void) {
 
 ---
 
-### BSC-E0131 ArraySubscript on _Owned pointer
+### BSC-E0131 ArraySubscript on OWNED pointer
 
 | | |
 |---|---|
 | **Diagnostic** | `err_typecheck_invalid_owned_arrsub` |
 | **Flag** | (hard error, no flag) |
-| **Message** | `_Owned pointer type (%0) do not support ArraySubscript operate` |
+| **Message** | `OWNED pointer type (%0) do not support ArraySubscript operate` |
 
 **Cause:**
-The array subscript operator (`[]`) was applied to an `_Owned` pointer. In C, `p[i]` is equivalent to `*(p + i)`, which involves pointer arithmetic. Since `_Owned` pointers must always point to the exact start of their allocation, array subscript operations are not allowed on them. This restriction prevents the creation of interior pointers that cannot be correctly freed.
+The array subscript operator (`[]`) was applied to an `OWNED` pointer. In C, `p[i]` is equivalent to `*(p + i)`, which involves pointer arithmetic. Since `OWNED` pointers must always point to the exact start of their allocation, array subscript operations are not allowed on them. This restriction prevents the creation of interior pointers that cannot be correctly freed.
 
 **Bad code:**
 ```c
 void example(void) {
-    int *_Owned arr = safe_malloc<int>(0);   // allocate array
-    arr[2] = 42;   // error: _Owned pointer type (int *_Owned) do not support ArraySubscript operate
+    int *OWNED arr = safe_malloc<int>(0);   // allocate array
+    arr[2] = 42;   // error: OWNED pointer type (int *OWNED) do not support ArraySubscript operate
 }
 ```
 
 **Fix strategies:**
 - Borrow the pointer and use array subscript on the borrow.
-- Use a non-owned pointer for array access and keep the `_Owned` pointer only for ownership tracking.
+- Use a non-owned pointer for array access and keep the `OWNED` pointer only for ownership tracking.
 
 **Good code:**
 ```c
 void example(void) {
-    int *_Owned arr = safe_malloc<int>(0);
-    int *_Borrow b = &*arr;
+    int *OWNED arr = safe_malloc<int>(0);
+    int *BORROW b = &*arr;
     b[2] = 42;              // OK: subscript on borrow
     free_owned<int>(arr);
 }

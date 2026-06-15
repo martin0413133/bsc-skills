@@ -227,7 +227,7 @@ _Unsafe {
 }
 ```
 
-`common/bsc_compat.h` 的 `GET_BORROW_FROM_PTR(T, p)` 宏已修正为 `_Unsafe((T *_Borrow)(p))`，对应 G5。
+`common/bsc_compat.h` 的 `GET_BORROW_FROM_PTR(T, p)` 宏已修正为 `_Unsafe((T _Borrow)(p))`（`T` 是完整指针类型如 `int *`），对应 G5。
 
 **头文件层面的影响**：`_Safe static inline` wrapper 在头文件里调用上游"返回裸指针的 `_Safe` 函数"时，必须用 G5/G7 形式做转换，**不能**写 `&_Const *raw`（这是直觉错误，G8 实测拒）。
 

@@ -1,6 +1,6 @@
 # Owned Struct / Destructor Errors (BSC-E06xx)
 
-`_Owned struct` declarations define structs that may contain `_Owned` pointer fields. These structs have special rules: they can have destructors, visibility modifiers (`_Public`, `_Private`), and member functions. Destructors must properly free all `_Owned` fields.
+`OWNED struct` declarations define structs that may contain `OWNED` pointer fields. These structs have special rules: they can have destructors, visibility modifiers (`_Public`, `_Private`), and member functions. Destructors must properly free all `OWNED` fields.
 
 ---
 
@@ -8,16 +8,16 @@
 
 **Diagnostic:** `err_tag_name`
 
-**Message:** `must ignore '_Owned struct' tag before struct name`
+**Message:** `must ignore 'OWNED struct' tag before struct name`
 
 **Cause:**
-When referring to an `_Owned struct` type after its declaration, you should not prefix it with `struct`. The `_Owned struct Name { ... }` declaration introduces `Name` as a type name directly.
+When referring to an `OWNED struct` type after its declaration, you should not prefix it with `struct`. The `OWNED struct Name { ... }` declaration introduces `Name` as a type name directly.
 
 **Example (bad):**
 ```c
-_Owned struct Foo { _Public: int *_Owned p; };
+OWNED struct Foo { _Public: int *OWNED p; };
 
-void f(struct Foo *p) {}  // ERROR: must ignore '_Owned struct' tag
+void f(struct Foo *p) {}  // ERROR: must ignore 'OWNED struct' tag
 ```
 
 **Fix:**
@@ -34,10 +34,10 @@ void f(Foo *p) {}  // OK: use Foo directly, not struct Foo
 **Message:** `inconsistent tag before struct name`
 
 **Cause:**
-You used an inconsistent tag (e.g., `struct` vs no tag) when referring to an `_Owned struct` type across different declarations.
+You used an inconsistent tag (e.g., `struct` vs no tag) when referring to an `OWNED struct` type across different declarations.
 
 **Fix:**
-- Use the type name consistently without the `struct` prefix for `_Owned struct` types
+- Use the type name consistently without the `struct` prefix for `OWNED struct` types
 
 ---
 
@@ -48,13 +48,13 @@ You used an inconsistent tag (e.g., `struct` vs no tag) when referring to an `_O
 **Message:** `need explicit constructor because <name> has private field`
 
 **Cause:**
-The `_Owned struct` has `_Private` fields, so it cannot be initialized with a designated initializer (`{ .field = value }`). You must provide an explicit constructor function.
+The `OWNED struct` has `_Private` fields, so it cannot be initialized with a designated initializer (`{ .field = value }`). You must provide an explicit constructor function.
 
 **Example (bad):**
 ```c
-_Owned struct Foo {
+OWNED struct Foo {
 _Private:
-    int *_Owned data;
+    int *OWNED data;
 };
 
 void f() {
@@ -82,7 +82,7 @@ Foo Foo_new() {
 **Message:** `struct member cannot be redeclared`
 
 **Cause:**
-You declared the same member name more than once in an `_Owned struct`.
+You declared the same member name more than once in an `OWNED struct`.
 
 **Fix:**
 - Remove the duplicate member declaration
@@ -100,7 +100,7 @@ You used a member name without explicitly accessing it through `this->` in a mem
 
 **Example (bad):**
 ```c
-_Owned struct Foo {
+OWNED struct Foo {
 _Public:
     int value;
 };
@@ -126,7 +126,7 @@ int Foo_get(Foo *this) {
 **Message:** `function declared in struct scope cannot have 'static' storage class`
 
 **Cause:**
-Member functions of `_Owned struct` cannot be declared `static`. Use a regular (non-member) function if you need a static function.
+Member functions of `OWNED struct` cannot be declared `static`. Use a regular (non-member) function if you need a static function.
 
 **Fix:**
 - Remove the `static` keyword from the member function
@@ -140,7 +140,7 @@ Member functions of `_Owned struct` cannot be declared `static`. Use a regular (
 **Message:** `destructor <name> cannot be called directly`
 
 **Cause:**
-Destructors are called automatically when an `_Owned struct` variable goes out of scope. You cannot invoke them manually.
+Destructors are called automatically when an `OWNED struct` variable goes out of scope. You cannot invoke them manually.
 
 **Example (bad):**
 ```c
@@ -182,14 +182,14 @@ Inside a destructor, the `this` pointer represents the object being destroyed. M
 
 **Diagnostic:** `err_owned_struct_destructor_name`
 
-**Message:** `expected the _Owned struct name after '~' to name the enclosing _Owned struct`
+**Message:** `expected the OWNED struct name after '~' to name the enclosing OWNED struct`
 
 **Cause:**
 The name after `~` in a destructor declaration doesn't match the struct name. Destructors must be named `~StructName`.
 
 **Fix:**
 ```c
-_Owned struct Foo { _Public: int *_Owned p; };
+OWNED struct Foo { _Public: int *OWNED p; };
 
 void ~Foo(Foo *this) {  // OK: matches struct name
     free_owned<int>(this->p);
@@ -208,7 +208,7 @@ void ~Foo(Foo *this) {  // OK: matches struct name
 You declared a destructor without providing a function body. Destructors cannot be forward-declared; they must be defined with a body.
 
 **Fix:**
-- Provide a function body that frees all `_Owned` fields
+- Provide a function body that frees all `OWNED` fields
 
 ---
 

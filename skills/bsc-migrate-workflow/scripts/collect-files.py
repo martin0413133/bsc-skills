@@ -35,20 +35,30 @@ def parse_build_log(log_file: str) -> dict:
                 else:
                     files[filepath].warning_count += 1
 
-                # 简单分类
+                # 分类顺序对齐 parse-warnings.py：先判 type-mismatch（覆盖
+                # "incompatible _Borrow types"、"incompatible _Owned types" 这类
+                # 看着像 borrow/owned 但实际是类型转换失败的诊断），再判 borrow/
+                # ownership 等具体类别。
                 msg_lower = message.lower()
-                if any(k in msg_lower for k in ['borrow', '_borrow']):
-                    files[filepath].categories['borrow'] += 1
-                elif any(k in msg_lower for k in ['owned', 'moved', 'ownership']):
-                    files[filepath].categories['ownership'] += 1
-                elif any(k in msg_lower for k in ['nullable', 'nonnull', 'null']):
-                    files[filepath].categories['nullable'] += 1
-                elif any(k in msg_lower for k in ['init', 'uninitialized']):
-                    files[filepath].categories['init'] += 1
-                elif any(k in msg_lower for k in ['safe', 'unsafe', 'forbidden']):
-                    files[filepath].categories['safe-zone'] += 1
-                elif any(k in msg_lower for k in ['incompatible', 'cast', 'conversion']):
+                if any(k in msg_lower for k in [
+                        'incompatible', 'cast', 'conversion', 'forbidden in the safe zone']):
                     files[filepath].categories['type-mismatch'] += 1
+                elif any(k in msg_lower for k in [
+                        'cannot borrow', 'is borrowed', 'mut borrow',
+                        'mutable borrow', 'immutable borrow',
+                        'does not live long enough', 'no _borrow qualified',
+                        'subscript of _borrow']):
+                    files[filepath].categories['borrow'] += 1
+                elif any(k in msg_lower for k in [
+                        'moved', 'use of all moved', 'memory leak', 'use after move']):
+                    files[filepath].categories['ownership'] += 1
+                elif any(k in msg_lower for k in ['nullable', 'nonnull', 'null pointer']):
+                    files[filepath].categories['nullable'] += 1
+                elif any(k in msg_lower for k in ['uninitialized', 'must be initialized']):
+                    files[filepath].categories['init'] += 1
+                elif any(k in msg_lower for k in [
+                        'safe zone', 'unsafe', 'operator is forbidden']):
+                    files[filepath].categories['safe-zone'] += 1
                 else:
                     files[filepath].categories['other'] += 1
 

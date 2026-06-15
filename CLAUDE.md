@@ -53,7 +53,7 @@ The test: every changed line should trace directly to the user's request.
   - 空指针：`VOS_NULL_PTR` (替代 `nullptr`)
   - 类型转换：`TO_OWNED(T, p)`, `FROM_OWNED(T, p)`, `GET_BORROW_FROM_PTR(T, p)`（**注意：没有 `FROM_BORROW`**——`BORROW` → 裸指针必须显式 `UNSAFE { (T *)b }` 并写注释说明原因）
   - 内存管理：`SAFE_MEMALLOC(T)`, `SAFE_CALLOC(T)`, `SAFE_FREE(p)`, `SAFE_MEMALLOC_ARR(T, n)`, `SAFE_CALLOC_ARR(T, n)`, `SAFE_FREE_ARR(p)`
-  - 指针交换：`SAFE_SWAP_PTR(l, r)`
+  - OWNED 槽交换：`SAFE_SWAP_PTR(&MUT l, &MUT r)`（两侧为 `T *OWNED NULLABLE` 槽，用于 release-through-BORROW 与 post-construction 替换）
 - 标准 C 编译时，这些宏展开为空或直接调用；BSC 编译时展开为对应关键字和内置函数。
 - **禁用标准库 `malloc` 和 `free`**。本项目统一使用 `common/bsc_compat.h` 提供的泛型安全内存管理函数，禁止直接调用 `malloc`/`free`/`calloc`/`realloc`。
 
@@ -164,24 +164,15 @@ rewrite to `T *_Owned`. The pattern is ALWAYS `T *_Owned`.
   - Raw → `_Owned`: `__take_from_raw(raw_ptr)` (after null-check if nullability-check is on)
   - `_Owned` → raw: `__move_to_raw(owned_ptr)` (transfers ownership) OR `(T *)&_Mut *owned_ptr` (just borrows, keeps ownership)
 
-## BSC Project Compile Command
+## Project-Specific Info (`.bsc-project.md`)
 
-**[FILL IN: how to compile and verify BSC files in THIS project]**
+This file is installed as a **symlink** to the BiSheng C Skills repo's `CLAUDE.md`. Per-project info — the compile command, include paths, custom verify steps, UNSAFE whitelist exceptions — lives in `.bsc-project.md` at your project root. The install.sh prompts for the compile command and writes it there.
 
-Replace this block with your project's specifics. Examples:
-
-```
-Compiler: /path/to/bsc/bin/clang   (NOT system clang — BSC needs a custom build)
-Includes: -I/path/to/libcbs/src -I./include
-Verify:   make check-file FILE=<file>
-    # or: /path/to/bsc/bin/clang -I<includes> -x bsc <file> -fsyntax-only
-```
-
-If this section still says `[FILL IN: ...]`, **ASK the user** for the project's compile command before writing or editing any BSC code. The generic `clang <file> -fsyntax-only` below will fail for most projects (wrong compiler, missing include flags).
+If `.bsc-project.md` is missing, or still says `[FILL IN: ...]`, **ASK the user** for the project's compile command before writing or editing any BSC code. The generic `clang <file> -fsyntax-only` will fail for most projects (wrong compiler, missing include flags).
 
 ## Code Verification
 
-After writing or editing any BSC code (`.c`/`.h` compiled with `-xbsc`), run the project's verify command from the section above. Fix all compiler errors before reporting the task complete.
+After writing or editing any BSC code (`.c`/`.h` compiled with `-xbsc`), run the verify command from `.bsc-project.md`. Fix all compiler errors before reporting the task complete.
 
 ## When to Load Other Skills
 
